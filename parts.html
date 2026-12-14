@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Big Loader v2: printed parts</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1c2433; --mute:#5b6576; --line:#dde1e7; --accent:#0f8f84; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171c; --card:#1d2128; --ink:#e7eaef; --mute:#9aa3b2; --line:#2e343e; --accent:#2cc4b5; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:20px 24px 8px; max-width:1200px; margin:auto; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  nav a, a { color:var(--accent); }
+  nav { color:var(--mute); font-size:14px; }
+  main { max-width:1200px; margin:auto; padding:8px 24px 32px; display:grid; grid-template-columns: 320px 1fr; gap:16px; }
+  @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+  .list { display:flex; flex-direction:column; gap:6px; }
+  .part { text-align:left; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px 12px; cursor:pointer; color:var(--ink); font:inherit; }
+  .part[aria-pressed="true"] { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent) inset; }
+  .part b { display:block; font-size:14px; }
+  .part span { color:var(--mute); font-size:13px; }
+  .view { background:var(--card); border:1px solid var(--line); border-radius:8px; overflow:hidden; display:flex; flex-direction:column; min-height:520px; }
+  #cv { flex:1; min-height:440px; position:relative; }
+  #cv canvas { display:block; width:100%; height:100%; }
+  .bar { display:flex; gap:12px; align-items:center; padding:10px 12px; border-top:1px solid var(--line); font-size:14px; flex-wrap:wrap; }
+  .bar .dims { color:var(--mute); margin-right:auto; }
+  .btn { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:7px 12px; text-decoration:none; font-weight:600; }
+  .note { color:var(--mute); font-size:13px; }
+  #msg { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--mute); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Printed parts for the DUPLO Big Loader v2</h1>
+  <nav><a href="./">Home</a> · <a href="plan.html">Plan</a> · <a href="sim-v2.html">Sim v2</a> · <a href="https://github.com/dvasdekis/duplo-loader/tree/main/cad">Generator source</a></nav>
+</header>
+<main>
+  <div>
+    <div class="list" id="list"></div>
+    <p class="note">Print the three test pieces first, then set <code>FIT</code>, <code>PIN_R</code>, <code>DECK_T</code> and <code>CHUTE_WALL_T</code> in <code>cad/parts.py</code> and rebuild with <code>python parts.py</code>. Drag to turn, scroll to zoom. Sizes are millimetres; a grid square is one DUPLO stud (16 mm).</p>
+  </div>
+  <div class="view">
+    <div id="cv"><div id="msg">Loading…</div></div>
+    <div class="bar"><span class="dims" id="dims"></span><a class="btn" id="dl" download>Download STL</a></div>
+  </div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/STLLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+var PARTS = [
+  ['skip', 'Skip', 'Snaps into the set\'s red DUPLO hinge plate (65084) on the wagon\'s rear spot. Print on its end wall, with supports.'],
+  ['lug_plate', 'Lug plate', '4×4 plate for the wagon\'s front spot; the post trips the chute hook. Studs up, no supports.'],
+  ['chute_hook', 'Chute hook', 'Strapped under the orange chute with two zip ties.'],
+  ['ramp', 'Ramp', 'On the bridge deck; lifts the skip\'s pad, then drops it.'],
+  ['funnel', 'Funnel', 'Clamps on the bridge deck edge and drops bricks into the chute.'],
+  ['test_stud_fit', 'Test: stud fit', 'Three 2×2 plates (1, 2, 3 notches = fit 0.0, 0.1, 0.2 mm).'],
+  ['test_hinge_fit', 'Test: hinge fit', 'Two hinge halves (pins 2.2 and 2.4 mm) to snap into a 65084 plate.'],
+  ['test_gauge', 'Test: gauge', 'Slots to measure the bridge deck edge and the chute wall.']
+];
+var list = document.getElementById('list'), cv = document.getElementById('cv'), msg = document.getElementById('msg');
+var dims = document.getElementById('dims'), dl = document.getElementById('dl');
+var dark = matchMedia('(prefers-color-scheme: dark)').matches;
+var renderer, scene, cam, ctl, mesh, grid;
+function init() {
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+  cv.appendChild(renderer.domElement);
+  scene = new THREE.Scene(); scene.background = new THREE.Color(dark ? 0x1d2128 : 0xffffff);
+  cam = new THREE.PerspectiveCamera(35, 1, 1, 5000); cam.up.set(0, 0, 1);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x667788, 0.75));
+  var d = new THREE.DirectionalLight(0xffffff, 0.7); d.position.set(1, -2, 3); scene.add(d);
+  var d2 = new THREE.DirectionalLight(0xffffff, 0.3); d2.position.set(-2, 1, 1); scene.add(d2);
+  ctl = new THREE.OrbitControls(cam, renderer.domElement); ctl.enableDamping = true;
+  new ResizeObserver(size).observe(cv); size();
+  (function loop() { requestAnimationFrame(loop); ctl.update(); renderer.render(scene, cam); })();
+}
+function size() { var w = cv.clientWidth, h = cv.clientHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+function show(i) {
+  var p = PARTS[i];
+  Array.prototype.forEach.call(list.children, function (b, j) { b.setAttribute('aria-pressed', j === i); });
+  dl.href = 'stl/' + p[0] + '.stl'; dl.setAttribute('download', p[0] + '.stl');
+  history.replaceState(null, '', '#' + p[0]);
+  msg.style.display = 'flex'; msg.textContent = 'Loading…';
+  new THREE.STLLoader().load('stl/' + p[0] + '.stl', function (g) {
+    msg.style.display = 'none';
+    if (mesh) { scene.remove(mesh); mesh.geometry.dispose(); }
+    if (grid) scene.remove(grid);
+    g.computeBoundingBox(); var b = g.boundingBox, s = new THREE.Vector3(); b.getSize(s);
+    g.translate(-(b.min.x + b.max.x) / 2, -(b.min.y + b.max.y) / 2, -b.min.z);
+    mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x14b8a6, roughness: 0.55, metalness: 0.05 }));
+    scene.add(mesh);
+    var n = Math.ceil(Math.max(s.x, s.y) / 16 + 2) * 2;
+    grid = new THREE.GridHelper(n * 16, n, dark ? 0x4a5260 : 0xc5ccd6, dark ? 0x313741 : 0xe4e8ee);
+    grid.rotation.x = Math.PI / 2; scene.add(grid);
+    var r = Math.max(s.x, s.y, s.z);
+    ctl.target.set(0, 0, s.z / 2); cam.position.set(r * 1.4, -r * 1.9, r * 1.3); ctl.update();
+    dims.textContent = s.x.toFixed(1) + ' × ' + s.y.toFixed(1) + ' × ' + s.z.toFixed(1) + ' mm · ' + p[2];
+  }, undefined, function () { msg.textContent = 'Could not load ' + p[0] + '.stl'; });
+}
+PARTS.forEach(function (p, i) {
+  var b = document.createElement('button'); b.className = 'part'; b.type = 'button';
+  b.innerHTML = '<b>' + p[1] + '</b><span>' + p[0] + '.stl</span>';
+  b.onclick = function () { show(i); }; list.appendChild(b);
+});
+if (window.THREE && THREE.STLLoader) {
+  init();
+  var h = location.hash.slice(1), k = PARTS.findIndex(function (p) { return p[0] === h; });
+  show(k < 0 ? 0 : k);
+} else msg.textContent = 'The 3D viewer needs three.js from cdn.jsdelivr.net. The download links still work.';
+</script>
+</body>
+</html>

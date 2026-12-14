@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Big Loader simulation v1 (LEGO parts only)</title>
+<meta name="claude:search" content="A 3D simulation of an over-and-under Big Loader built only from real LEGO DUPLO parts. A figure-8 track carries the Push and Go train over the 10426 bridge, where its tipper box is emptied into the 10428 slide chute standing beside the bridge, then loops under the bridge to be refilled from that chute. Action bricks stop the train; a hand shows the two jobs a person does each lap, and labels give the part numbers.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&amp;family=Nunito+Sans:wght@400;600;700&amp;display=swap" rel="stylesheet">
+<style>
+  /* Palette: toy-brick primaries on a cool playmat. Layout: full-bleed canvas, floating glass panels. */
+  :root {
+    --ink: #1c2433;
+    --ink-2: #566277;
+    --paper: rgba(255, 255, 255, 0.9);
+    --line: rgba(28, 36, 51, 0.14);
+    --red: #d4231a;
+    --yellow: #f6c800;
+    --blue: #1e6fd0;
+    --green: #1f9d55;
+    --bg: #d6e6f0;
+    --display: 'Fredoka', ui-rounded, 'Segoe UI', system-ui, sans-serif;
+    --body: 'Nunito Sans', 'Segoe UI', system-ui, sans-serif;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--body);
+    font-size: 14px;
+    line-height: 1.4;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; cursor: grab; }
+  #view:active { cursor: grabbing; }
+  #view:focus-visible { outline: 3px solid var(--blue); outline-offset: -3px; }
+  #tags { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+  .tag {
+    position: absolute; left: 0; top: 0; white-space: nowrap;
+    font: 600 11px/1 var(--body); letter-spacing: 0.02em;
+    background: rgba(255,255,255,0.92); color: var(--ink);
+    padding: 4px 7px; border-radius: 999px; border: 1px solid var(--line);
+    box-shadow: 0 2px 8px rgba(28,36,51,0.12);
+    transform: translate(-50%, -100%); will-change: transform;
+  }
+  .tag::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--c, var(--blue)); margin-right: 5px; vertical-align: 0; }
+  .tag.you { background: #1c2433; color: #fff; border-color: #1c2433; }
+  .tag.toot { font: 600 13px/1 var(--display); background: #f3e8ff; border-color: #c9a6f0; }
+  .tag.toot::before { display: none; }
+  .panel {
+    position: fixed; background: var(--paper); border: 1px solid var(--line); border-radius: 14px;
+    box-shadow: 0 8px 28px rgba(28,36,51,0.14); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  }
+  .hud-left { position: fixed; top: 12px; left: 12px; display: flex; flex-direction: column; gap: 8px; max-width: calc(100% - 24px); pointer-events: none; }
+  .hud-left .panel { position: static; pointer-events: auto; }
+  .brand { padding: 10px 14px 9px; }
+  .brand h1 { margin: 0; font: 600 22px/1.1 var(--display); letter-spacing: 0.01em; display: flex; align-items: center; gap: 8px; }
+  .brand h1 i { display: inline-flex; gap: 3px; }
+  .brand h1 i span { width: 9px; height: 9px; border-radius: 2px; display: block; }
+  .brand p { margin: 3px 0 0; color: var(--ink-2); font-size: 12.5px; }
+  .stats { display: grid; grid-template-columns: repeat(4, auto) minmax(0, 1fr); gap: 0; padding: 4px; }
+  .stat { padding: 7px 12px; border-left: 1px solid var(--line); min-width: 0; }
+  .stat:first-child { border-left: 0; }
+  .stat .k { display: block; color: var(--ink-2); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
+  .stat b { display: block; font: 600 22px/1.15 var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .stat.wide b { font-size: 16px; line-height: 1.5; overflow: hidden; text-overflow: ellipsis; min-width: 15em; }
+  .eventlog { top: 12px; right: 12px; width: 300px; padding: 10px 12px; max-height: 40vh; overflow: hidden; }
+  .eventlog h2 { margin: 0 0 6px; font: 700 11px/1 var(--body); text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-2); }
+  .eventlog ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+  .eventlog li { display: grid; grid-template-columns: 38px 1fr; gap: 8px; font-size: 12.5px; line-height: 1.3; }
+  .eventlog li time { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .eventlog li:first-child { font-weight: 700; }
+  .eventlog li:nth-child(n+4) { opacity: 0.6; }
+  .bar { left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 12px; padding: 8px 10px; width: max-content; max-width: calc(100% - 24px); }
+  .btn {
+    font: 600 13px/1 var(--body); color: var(--ink); background: #fff; border: 1px solid var(--line);
+    border-radius: 10px; padding: 9px 13px; cursor: pointer; min-height: 36px;
+  }
+  .btn:hover { background: #f1f5f9; }
+  .btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); min-width: 72px; }
+  .btn.primary:hover { background: #2c3850; }
+  .btn:focus-visible, .seg button:focus-visible, input:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+  .seg { display: inline-flex; background: #e8eef4; border-radius: 10px; padding: 3px; gap: 2px; }
+  .seg button { font: 600 12.5px/1 var(--body); color: var(--ink-2); background: transparent; border: 0; border-radius: 8px; padding: 8px 10px; cursor: pointer; min-height: 30px; }
+  .seg button:hover { color: var(--ink); }
+  .seg button[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(28,36,51,0.18); }
+  .pop { left: 50%; bottom: 72px; transform: translateX(-50%); width: min(440px, calc(100% - 24px)); padding: 14px 16px; max-height: calc(100% - 160px); overflow: auto; }
+  .pop[hidden], #fail[hidden] { display: none; }
+  .pop h2 { margin: 0 0 8px; font: 600 17px/1.2 var(--display); }
+  .pop p, .pop li { color: var(--ink); font-size: 13px; margin: 0 0 6px; }
+  .pop ol { margin: 0 0 8px; padding-left: 20px; }
+  .pop .fine { color: var(--ink-2); font-size: 12px; }
+  .row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 10px; margin: 0 0 10px; }
+  .row label { font-weight: 700; font-size: 13px; }
+  .row output { font: 600 14px var(--display); font-variant-numeric: tabular-nums; }
+  .row input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--blue); }
+  .row .hint { grid-column: 1 / -1; color: var(--ink-2); font-size: 12px; margin-top: -2px; }
+  .check { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13px; margin: 2px 0 10px; }
+  #fail { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; background: var(--bg); font: 600 18px var(--display); }
+  @media (max-width: 760px) {
+    .eventlog { display: none; }
+    .brand p { display: none; }
+    .stat { padding: 6px 9px; }
+    .stat b { font-size: 18px; }
+    .stat.wide b { font-size: 13px; min-width: 0; }
+    .stats { grid-template-columns: repeat(4, auto); }
+    .stat.wide { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--line); }
+    .seg button { padding: 8px 7px; font-size: 12px; }
+    .bar { bottom: 8px; padding: 6px 8px; }
+    .pop { bottom: 118px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .panel { backdrop-filter: none; -webkit-backdrop-filter: none; } }
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" role="img" aria-label="3D simulation: a toy train runs a figure 8 over and under a bridge. On top of the bridge a hand tips its box into a chute standing beside the bridge; under the bridge the train stops below that chute and the hand rocks a lever to refill the box. Drag to orbit, scroll to zoom."></canvas>
+<div id="tags" aria-hidden="true"></div>
+
+<div class="hud-left">
+  <header class="panel brand">
+    <h1>Big Loader <i aria-hidden="true"><span style="background:#d4231a"></span><span style="background:#f6c800"></span><span style="background:#1e6fd0"></span></i></h1>
+    <p>v1 · Over-and-under figure 8, real DUPLO parts only</p>
+  </header>
+  <section class="panel stats" aria-label="Live counters">
+    <div class="stat"><span class="k">Laps</span><b id="s-laps">0</b></div>
+    <div class="stat"><span class="k">Bricks lifted</span><b id="s-lift">0</b></div>
+    <div class="stat"><span class="k">In wagon</span><b id="s-wagon">0</b></div>
+    <div class="stat"><span class="k">In chute</span><b id="s-chute">0</b></div>
+    <div class="stat wide"><span class="k">Train</span><b id="s-state">Starting</b></div>
+  </section>
+</div>
+
+<aside class="panel eventlog" aria-label="Event log">
+  <h2>What just happened</h2>
+  <ol id="log"></ol>
+</aside>
+
+<nav class="panel bar" aria-label="Simulation controls">
+  <button id="b-play" class="btn primary" type="button">Pause</button>
+  <div class="seg" id="seg-speed" role="group" aria-label="Speed">
+    <button type="button" data-v="0.5" aria-pressed="false">0.5×</button>
+    <button type="button" data-v="1" aria-pressed="false">1×</button>
+    <button type="button" data-v="2" aria-pressed="true">2×</button>
+    <button type="button" data-v="4" aria-pressed="false">4×</button>
+    <button type="button" data-v="8" aria-pressed="false">8×</button>
+  </div>
+  <div class="seg" id="seg-cam" role="group" aria-label="Camera">
+    <button type="button" data-v="overview" aria-pressed="true">Overview</button>
+    <button type="button" data-v="follow" aria-pressed="false">Follow</button>
+    <button type="button" data-v="station" aria-pressed="false">Station</button>
+    <button type="button" data-v="crown" aria-pressed="false">Bridge top</button>
+    <button type="button" data-v="plan" aria-pressed="false">Plan</button>
+  </div>
+  <button id="b-tune" class="btn" type="button" aria-expanded="false" aria-controls="tune">Tune</button>
+  <button id="b-help" class="btn" type="button" aria-expanded="false" aria-controls="help">How it works</button>
+</nav>
+
+<section class="panel pop" id="tune" hidden aria-label="Tune the loop">
+  <h2>Tune the loop</h2>
+  <div class="row">
+    <label for="r-bricks">Bricks in play</label><output id="o-bricks">3</output>
+    <input id="r-bricks" type="range" min="1" max="3" step="1" value="3">
+    <span class="hint">2×2 DUPLO bricks. The tipper box holds about three. Changing this restarts the loop.</span>
+  </div>
+  <div class="row">
+    <label for="r-cms">Train speed</label><output id="o-cms">16 cm/s</output>
+    <input id="r-cms" type="range" min="10" max="24" step="1" value="16">
+    <span class="hint">A guess for the Push &amp; Go loco on the flat. It slows on the climb.</span>
+  </div>
+  <label class="check"><input id="c-labels" type="checkbox" checked> Show labels</label>
+  <button id="b-reset" class="btn" type="button">Restart the loop</button>
+</section>
+
+<section class="panel pop" id="help" hidden aria-label="How it works">
+  <h2>How it works</h2>
+  <ol>
+    <li>The train runs a figure 8: over the 10426 bridge, round one loop, under the bridge, past the station, round the other loop and back up.</li>
+    <li><b>Station.</b> The yellow wrench brick makes the loco wiggle and stop with its tipper box under the chute. You rock the lever; the chute pours its bricks into the box. Give the train a push and it sets off.</li>
+    <li>On the far loop the purple star brick toots, then the train climbs the bridge.</li>
+    <li><b>Bridge top.</b> The orange clock brick stops it with the tipper box right beside the chute's catch end, which stands next to the bridge. You tip the box; the bricks drop into the chute. Push the train again.</li>
+    <li>It loops round, dives under the bridge and stops at the station again. Round and round.</li>
+  </ol>
+  <p class="fine">Every part is a standard LEGO DUPLO part. The track shape comes from real piece sizes (12 curves make a circle, a straight is 8 studs) and closes to within about 4 mm. Heights, train speed and where the train stops after reading a brick are estimates: the plan explains how to check them. The train and the two hand jobs are animated, not physics. The hand is you. Fan-made, not affiliated with LEGO.</p>
+  <p class="fine">Drag to orbit, scroll or pinch to zoom, right-drag or shift-drag to pan. Space pauses, R restarts, keys 1 to 5 pick a camera.</p>
+</section>
+
+<div id="fail" hidden>The 3D library did not load. Check your connection and reload.</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+'use strict';
+var $ = function (s) { return document.querySelector(s); };
+if (!window.THREE) { $('#fail').hidden = false; return; }
+var T = THREE, V3 = T.Vector3;
+var clamp = function (v, a, b) { return Math.min(b, Math.max(a, v)); };
+var smooth = function (t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+var lerp = function (a, b, t) { return a + (b - a) * t; };
+
+/* ------------------------------------------------------------------
+   World: 1 unit = 1 DUPLO stud = 16 mm, across and up. Floor at y = 0.
+   The track maths works in plan coordinates (lx, ly); they map to x = lx, z = -ly,
+   so the Plan camera shows the layout the way the master plan draws it.
+------------------------------------------------------------------ */
+var R = 17.5, BRIDGE = 68, RAMP = 20;       // curve radius (12 curves = circle), bridge length, each ramp
+var RAIL = 0.8, HB = 8.0;                   // rail top on the floor; rail top on the bridge's flat top (estimate, ~12.8 cm)
+var DT = 1 / 120;
+var cfg = { bricks: 3, speed: 2, cms: 16, labels: true };
+if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) cfg.speed = 1;
+var stats = { laps: 0, lifted: 0 };
+var simTime = 0, paused = false;
+
+/* ------------------------------------------------------------------ the layout: 4 bridge sections, 18 curves, 9 straights */
+// Forward order: bridge (west to east), right loop of 9 curves turning right, 4 straights under the bridge,
+// left loop of 9 curves turning left, back to the bridge. The train runs this the other way round.
+var SEQ = (function () {
+  var t = '00001100', w = '11010000', s = [['B', BRIDGE]], k, j;
+  for (k = 1; k <= 9; k++) { s.push(['C', -1]); if (k <= 8) for (j = 0; j < +t[k - 1]; j++) s.push(['S', 8]); }
+  for (j = 0; j < 4; j++) s.push(['S', 8]);
+  for (k = 1; k <= 9; k++) { s.push(['C', 1]); if (k <= 8) for (j = 0; j < +w[k - 1]; j++) s.push(['S', 8]); }
+  return s;
+})();
+function ramp01(u) {
+  var b = 0.18, m = 1 / (1 - b);
+  if (u <= 0) return 0; if (u >= 1) return 1;
+  if (u < b) return m * u * u / (2 * b);
+  if (u > 1 - b) return 1 - m * (1 - u) * (1 - u) / (2 * b);
+  return m * (b / 2 + u - b);
+}
+function bridgeElev(d) { return RAIL + (HB - RAIL) * (d < BRIDGE / 2 ? ramp01(d / RAMP) : ramp01((BRIDGE - d) / RAMP)); }
+
+var FX = [], FY = [], FE = [], FH = [], FS = [], PIECES = [], L = 0, N = 0;
+(function () {
+  var x = 0, y = 0, h = 0, s = 0, A = Math.PI / 6;
+  SEQ.forEach(function (p) {
+    var k = p[0], v = p[1], len = k === 'C' ? R * A : v, n = Math.max(2, Math.ceil(len / 0.2)), cx = 0, cy = 0;
+    var piece = { k: k, v: v, i0: FX.length, s0: s, len: len };
+    if (k === 'C') { cx = x - v * R * Math.sin(h); cy = y + v * R * Math.cos(h); }
+    for (var j = 0; j < n; j++) {
+      var u = j / n, ph = h, px, py;
+      if (k === 'C') { ph = h + v * A * u; px = cx + v * R * Math.sin(ph); py = cy - v * R * Math.cos(ph); }
+      else { px = x + Math.cos(h) * len * u; py = y + Math.sin(h) * len * u; }
+      FX.push(px); FY.push(py); FH.push(ph); FS.push(s + len * u); FE.push(k === 'B' ? bridgeElev(len * u) : RAIL);
+    }
+    if (k === 'C') { h += v * A; x = cx + v * R * Math.sin(h); y = cy - v * R * Math.cos(h); }
+    else { x += Math.cos(h) * len; y += Math.sin(h) * len; }
+    s += len; PIECES.push(piece);
+  });
+  var end = FX.length;
+  FX.push(x); FY.push(y); FH.push(h); FS.push(s); FE.push(RAIL);
+  PIECES.forEach(function (p, i) { p.i1 = i + 1 < PIECES.length ? PIECES[i + 1].i0 : end; });
+  var gap = Math.hypot(x - FX[0], y - FY[0]);        // the layout closes to within ~0.25 stud
+  FX.push(FX[0]); FY.push(FY[0]); FH.push(FH[0]); FS.push(s + gap); FE.push(FE[0]);
+  L = s + gap; N = FX.length;
+})();
+var CROSS_X = FX[PIECES[12].i0];   // the four under-bridge straights run north-south here
+
+function fwd(f, o) {               // forward arc length -> point on the rail tops
+  f = ((f % L) + L) % L;
+  var lo = 0, hi = N - 1;
+  while (hi - lo > 1) { var m = (lo + hi) >> 1; if (FS[m] <= f) lo = m; else hi = m; }
+  var t = (f - FS[lo]) / ((FS[hi] - FS[lo]) || 1);
+  o.x = lerp(FX[lo], FX[hi], t); o.z = -lerp(FY[lo], FY[hi], t); o.y = lerp(FE[lo], FE[hi], t);
+  return o;
+}
+function at(s, o) { return fwd(L - s, o); }   // running distance (the way the train goes) -> point
+var tmpA = new V3(), tmpB = new V3();
+function sOn(pi, tx, tz) {        // running distance at the point of piece pi nearest (tx, tz)
+  var p = PIECES[pi], best = 1e9, bf = 0, i, k;
+  for (i = p.i0; i <= p.i1; i++) { var d = Math.hypot(FX[i] - tx, -FY[i] - tz); if (d < best) { best = d; bf = FS[i]; } }
+  var f0 = bf;
+  for (k = -12; k <= 12; k++) { var f = f0 + k * 0.02; fwd(f, tmpA); var d2 = Math.hypot(tmpA.x - tx, tmpA.z - tz); if (d2 < best) { best = d2; bf = f; } }
+  return ((L - bf) % L + L) % L;
+}
+var BOX_BACK = 7.5;                              // front tipper box centre sits this far behind the loco centre
+var TROUGH_Z = 5.0;                              // where the chute pours (z), just south of the bridge
+var S_STATION = sOn(12, CROSS_X, TROUGH_Z + BOX_BACK);   // wrench brick: loco stops with the box under the chute
+var S_CROWN = sOn(0, CROSS_X - BOX_BACK, 0);             // clock brick: box right over the under-track, beside the chute
+var S_STAR = sOn(6, (FX[PIECES[6].i0] + FX[PIECES[6].i1]) / 2, -(FY[PIECES[6].i0] + FY[PIECES[6].i1]) / 2);
+var S_UNDER = sOn(14, CROSS_X, 0);
+
+/* ------------------------------------------------------------------ renderer, scene, light */
+var canvas = $('#view');
+var renderer = new T.WebGLRenderer({ canvas: canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = T.PCFSoftShadowMap;
+var scene = new T.Scene();
+scene.background = new T.Color(0xd6e6f0);
+scene.fog = new T.Fog(0xd6e6f0, 260, 560);
+var camera = new T.PerspectiveCamera(38, 1, 1, 1000);
+scene.add(new T.HemisphereLight(0xffffff, 0xb4c3d3, 0.8));
+var sun = new T.DirectionalLight(0xffffff, 0.9);
+sun.position.set(10, 150, 80); sun.target.position.set(34, 0, 0);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -70; sun.shadow.camera.right = 70; sun.shadow.camera.top = 62; sun.shadow.camera.bottom = -62;
+sun.shadow.camera.near = 30; sun.shadow.camera.far = 340;
+sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.12;
+scene.add(sun, sun.target);
+
+var matCache = {};
+function mat(color, o) {
+  var key = color + JSON.stringify(o || {});
+  if (!matCache[key]) matCache[key] = new T.MeshStandardMaterial(Object.assign({ color: color, roughness: 0.42, metalness: 0 }, o || {}));
+  return matCache[key];
+}
+function mergeGeos(list) {
+  var gs = list.map(function (g) { return g.index ? g.toNonIndexed() : g; });
+  var n = 0; gs.forEach(function (g) { n += g.attributes.position.count; });
+  var pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), o = 0;
+  gs.forEach(function (g) { pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); o += g.attributes.position.count; });
+  var out = new T.BufferGeometry();
+  out.setAttribute('position', new T.BufferAttribute(pos, 3)); out.setAttribute('normal', new T.BufferAttribute(nor, 3));
+  return out;
+}
+function add(mesh, parent, cast) { mesh.castShadow = cast !== false; mesh.receiveShadow = true; (parent || scene).add(mesh); return mesh; }
+function bx(p, w, h, d, x, y, z, col, o) { var m = new T.Mesh(new T.BoxGeometry(w, h, d), (o && o.material) || mat(col)); m.position.set(x, y, z); return add(m, p); }
+function cy(p, rt, rb, len, x, y, z, col, axis, seg) {
+  var m = new T.Mesh(new T.CylinderGeometry(rt, rb, len, seg || 20), mat(col)); m.position.set(x, y, z);
+  if (axis === 'x') m.rotation.z = Math.PI / 2; else if (axis === 'z') m.rotation.x = Math.PI / 2;
+  return add(m, p);
+}
+function ball(p, r, x, y, z, col) { var m = new T.Mesh(new T.SphereGeometry(r, 16, 12), mat(col)); m.position.set(x, y, z); return add(m, p); }
+var studGeo = (function () { var g = new T.CylinderGeometry(0.3, 0.3, 0.26, 12); g.translate(0, 0.13, 0); return g; })();
+function studs(p, nx, nz, x0, y, z0, col) {      // a grid of studs, first stud centre at (x0, z0)
+  var parts = [];
+  for (var i = 0; i < nx; i++) for (var j = 0; j < nz; j++) { var g = studGeo.clone(); g.translate(x0 + i, y, z0 + j); parts.push(g); }
+  return add(new T.Mesh(mergeGeos(parts), mat(col)), p);
+}
+function brickAt(p, w, h, d, x, y, z, col) {      // DUPLO-style block with studs on top; (x, y, z) is the bottom centre
+  bx(p, w, h, d, x, y + h / 2, z, col); studs(p, w, d, x - (w - 1) / 2, y + h, z - (d - 1) / 2, col);
+}
+
+/* ------------------------------------------------------------------ floor and play mat */
+add(new T.Mesh(new T.PlaneGeometry(1600, 1600), mat(0xdfe8ef, { roughness: 1 })), null, false).rotation.x = -Math.PI / 2;
+(function () {
+  var m = add(new T.Mesh(new T.PlaneGeometry(124, 98), mat(0xeef3f7, { roughness: 1 })), null, false);
+  m.rotation.x = -Math.PI / 2; m.position.set(34, 0.01, 0);
+})();
+
+/* ------------------------------------------------------------------ track */
+var trackMat = new T.MeshStandardMaterial({ color: 0x9ba3ad, roughness: 0.6, side: T.DoubleSide });
+var railMat = new T.MeshStandardMaterial({ color: 0xc8cdd3, roughness: 0.45, side: T.DoubleSide });
+var bridgeMat = new T.MeshStandardMaterial({ color: 0x7ea6d6, roughness: 0.5, side: T.DoubleSide });
+function nrm(i) { var h = FH[i]; return [-Math.sin(h), Math.cos(h)]; }
+function P(i, o, y) { var n = nrm(i); return [FX[i] + n[0] * o, y, -(FY[i] + n[1] * o)]; }
+function ribbon(i0, i1, off, w, top, bot, m) {      // a box-section strip that follows the centreline from sample i0 to i1
+  var pos = [];
+  function quad(a, b, c, d) { pos.push.apply(pos, a.concat(b, c, a, c, d)); }
+  for (var i = i0; i < i1; i++) {
+    var j = i + 1, a = off - w / 2, b = off + w / 2;
+    var ti = top(FE[i]), tj = top(FE[j]), bi = bot(FE[i]), bj = bot(FE[j]);
+    var A1 = P(i, a, ti), B1 = P(i, b, ti), A2 = P(j, a, tj), B2 = P(j, b, tj);
+    var a1 = P(i, a, bi), b1 = P(i, b, bi), a2 = P(j, a, bj), b2 = P(j, b, bj);
+    quad(A1, A2, B2, B1); quad(a1, a2, A2, A1); quad(B1, B2, b2, b1);
+    if (i === i0) quad(a1, A1, B1, b1);
+    if (j === i1) quad(a2, A2, B2, b2);
+  }
+  var g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+  return add(new T.Mesh(g, m));
+}
+var sleeperM = new T.Matrix4(), sleeperList = [];
+PIECES.forEach(function (p, pi) {
+  var onBridge = p.k === 'B';
+  ribbon(p.i0, p.i1, 0, 6, function (e) { return e - 0.3; }, function (e) { return e - 0.8; }, trackMat);
+  [-1.7, 1.7].forEach(function (o) { ribbon(p.i0, p.i1, o, 0.5, function (e) { return e; }, function (e) { return e - 0.3; }, railMat); });
+  // joint line at the start of each piece
+  var jg = new T.BoxGeometry(0.14, 0.34, 6.04), jm = new T.Mesh(jg, mat(0x5f6670));
+  var a = fwd(FS[p.i0] + 0.07, new V3()), b = fwd(FS[p.i0] + 0.5, new V3());
+  jm.position.set(a.x, a.y - 0.15, a.z); jm.rotation.order = 'YZX'; jm.rotation.y = Math.atan2(-(b.z - a.z), b.x - a.x); jm.rotation.z = Math.atan2(b.y - a.y, Math.hypot(b.x - a.x, b.z - a.z));
+  add(jm, null, false);
+  for (var d = 1; d < p.len; d += 2) sleeperList.push(p.s0 + d);
+  if (pi === 13) {                                 // 5370: straight with a 2x8 plate on both sides — the station
+    [-4, 4].forEach(function (o) { ribbon(p.i0, p.i1, o, 2, function () { return 0.5; }, function () { return 0; }, mat(0xb9c1ca, { side: T.DoubleSide })); });
+    var z0 = -FY[p.i0];
+    [-4, 4].forEach(function (o) { studs(null, 2, 8, CROSS_X + o - 0.5, 0.5, z0 + 0.5, 0xb9c1ca); });
+  }
+  if (onBridge) {
+    // ramps are solid down to the floor; the flat top is a deck on piers, open underneath for the under-track
+    var r1 = p.i0 + Math.round((p.i1 - p.i0) * RAMP / BRIDGE), r2 = p.i0 + Math.round((p.i1 - p.i0) * (BRIDGE - RAMP) / BRIDGE);
+    ribbon(p.i0, r1, 0, 5, function (e) { return e - 0.8; }, function () { return 0.02; }, bridgeMat);
+    ribbon(r1, r2, 0, 4.6, function (e) { return e - 0.8; }, function (e) { return e - 1.6; }, bridgeMat);
+    ribbon(r2, p.i1, 0, 5, function (e) { return e - 0.8; }, function () { return 0.02; }, bridgeMat);
+  }
+});
+(function sleepers() {
+  var g = new T.BoxGeometry(0.7, 0.12, 4.4), im = new T.InstancedMesh(g, mat(0x858d97), sleeperList.length), q = new T.Quaternion(), e = new T.Euler(0, 0, 0, 'YZX');
+  sleeperList.forEach(function (f, k) {
+    var a = fwd(f - 0.3, tmpA), b = fwd(f + 0.3, tmpB), c = fwd(f, new V3());
+    e.set(0, Math.atan2(-(b.z - a.z), b.x - a.x), Math.atan2(b.y - a.y, Math.hypot(b.x - a.x, b.z - a.z)));
+    q.setFromEuler(e); sleeperM.compose(new V3(c.x, c.y - 0.24, c.z), q, new V3(1, 1, 1)); im.setMatrixAt(k, sleeperM);
+  });
+  im.receiveShadow = true; scene.add(im);
+})();
+// bridge piers (2x2 bricks) under the ends of the flat top, and the orange arch on the north side only
+[RAMP + 1, BRIDGE - RAMP - 1].forEach(function (x) {
+  [-1.1, 1.1].forEach(function (z) {
+    var hgt = HB - 1.6, n = Math.round(hgt / 1.2);
+    for (var i = 0; i < n; i++) bx(null, 2, hgt / n - 0.03, 2, x, (i + 0.5) * hgt / n, z, i % 2 ? 0xd4231a : 0xf6c800);
+  });
+});
+(function arch() {
+  var span = BRIDGE - 2 * RAMP, rise = 4.2, r = (span * span / 4 + rise * rise) / (2 * rise), c = rise - r;
+  var th = Math.asin(span / 2 / r), sh = new T.Shape();
+  sh.absarc(0, c, r, Math.PI / 2 + th, Math.PI / 2 - th, true);
+  sh.absarc(0, c, r - 0.8, Math.PI / 2 - th, Math.PI / 2 + th, false);
+  var g = new T.ExtrudeGeometry(sh, { depth: 0.6, bevelEnabled: false, curveSegments: 40 });
+  var m = add(new T.Mesh(g, mat(0xf58220)));
+  m.position.set(BRIDGE / 2, HB - 0.3, -3.3);
+  for (var i = 1; i < 6; i++) {
+    var x = -span / 2 + span * i / 6, top = c + Math.sqrt(r * r - x * x);
+    if (top > 0.2) bx(null, 0.35, top, 0.35, BRIDGE / 2 + x, HB - 0.3 + top / 2, -3.0, 0xf58220);
+  }
+})();
+
+/* ------------------------------------------------------------------ action bricks (35962 family) */
+function iconTex(bg, kind) {
+  var cv = document.createElement('canvas'); cv.width = 256; cv.height = 128; var g = cv.getContext('2d');
+  g.fillStyle = bg; g.fillRect(0, 0, 256, 128);
+  g.strokeStyle = g.fillStyle = '#fff'; g.lineWidth = 9; g.lineCap = 'round'; g.lineJoin = 'round';
+  g.translate(64, 64);
+  if (kind === 'clock') { g.beginPath(); g.arc(0, 0, 34, 0, Math.PI * 2); g.stroke(); g.beginPath(); g.moveTo(0, -20); g.lineTo(0, 0); g.lineTo(14, 8); g.stroke(); }
+  else if (kind === 'wrench') { g.rotate(-0.8); g.beginPath(); g.moveTo(-30, 0); g.lineTo(18, 0); g.stroke(); g.beginPath(); g.arc(28, 0, 15, 0.9, Math.PI * 2 - 0.9); g.stroke(); }
+  else { g.beginPath(); for (var i = 0; i < 10; i++) { var a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? 15 : 36; g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } g.closePath(); g.stroke(); }
+  var t = new T.CanvasTexture(cv); t.anisotropy = 4; return t;
+}
+function actionBrick(s, color, kind) {
+  var side = mat(color), top = new T.MeshStandardMaterial({ map: iconTex('#' + color.toString(16).padStart(6, '0'), kind), roughness: 0.4 });
+  var m = new T.Mesh(new T.BoxGeometry(3.6, 0.36, 2.4), [side, side, top, side, side, side]);
+  var a = at(s - 0.5, new V3()), b = at(s + 0.5, new V3()), c = at(s, new V3());
+  m.position.set(c.x, c.y - 0.1, c.z); m.rotation.order = 'YZX';
+  m.rotation.y = Math.atan2(-(b.z - a.z), b.x - a.x); m.rotation.z = Math.atan2(b.y - a.y, Math.hypot(b.x - a.x, b.z - a.z));
+  add(m, null, false); return c;
+}
+var posWrench = actionBrick(S_STATION, 0xf6b400, 'wrench');
+var posClock = actionBrick(S_CROWN, 0xe2541c, 'clock');
+var posStar = actionBrick(S_STAR, 0xa66ad6, 'star');
+
+/* ------------------------------------------------------------------ station: two stacks of 2x4 bricks, crossbar 4777, chute 4775 */
+var STACK_N = 5, STACK_TOP = 0.5 + STACK_N * 1.2;
+var PIV = new V3(CROSS_X, 8.2, 8.0);                       // the chute rocks on the crossbar's rounded cradle here
+[-4, 4].forEach(function (o, k) {
+  for (var i = 0; i < STACK_N; i++) brickAt(null, 2, 1.17, 4, CROSS_X + o, 0.5 + i * 1.2, PIV.z, [0xd4231a, 0x1e6fd0][(i + k) % 2]);
+});
+bx(null, 10.6, 0.8, 1.2, CROSS_X, STACK_TOP + 0.4, PIV.z, 0x2f6db5);                      // crossbar
+cy(null, 0.45, 0.45, 7.2, CROSS_X, STACK_TOP + 0.8, PIV.z, 0x2f6db5, 'x');                  // its rounded cradle
+var lever = new T.Group(); lever.position.set(CROSS_X - 4.6, STACK_TOP + 0.8, PIV.z); scene.add(lever);
+cy(lever, 0.3, 0.3, 3.4, 0, 1.7, 0, 0x1d3f7a); ball(lever, 0.6, 0, 3.5, 0, 0x1d3f7a);
+var LEVER_KNOB = 3.5;
+var chute = new T.Group(); chute.position.copy(PIV); scene.add(chute);
+var CHUTE_TIP = 0.36;
+(function buildChute() {
+  var orange = mat(0xf2b13b), W = 3.75, slope = Math.atan2(5.8, 8.2);
+  bx(chute, 2 * W, 0.3, 2.8, 0, -1.25, -2.8, 0, { material: orange });                 // trough floor
+  bx(chute, 2 * W, 0.5, 0.3, 0, -1.15, -4.05, 0, { material: orange });                // low front lip
+  var len = Math.hypot(8.2, 5.8), sl = bx(chute, 2 * W, 0.3, len, 0, 0, 0, 0, { material: orange });
+  sl.rotation.x = -slope; sl.position.set(0, -1.4 + 2.9 + 0.15 * Math.cos(slope), -1.4 + 4.1 - 0.15 * Math.sin(slope));
+  bx(chute, 2 * W, 1.9, 0.3, 0, 5.3, 6.65, 0, { material: orange });                    // closed tall end
+  var sh = new T.Shape();
+  sh.moveTo(-4.2, -1.4); sh.lineTo(-1.4, -1.4); sh.lineTo(6.8, 4.4); sh.lineTo(6.8, 6.25); sh.lineTo(-1.4, 0.75); sh.lineTo(-4.2, 0.55); sh.closePath();
+  var g = new T.ExtrudeGeometry(sh, { depth: 0.3, bevelEnabled: false }); g.rotateY(-Math.PI / 2);
+  [-W + 0.3, W].forEach(function (x) { var m = add(new T.Mesh(g, orange), chute); m.position.x = x; });
+})();
+
+/* ------------------------------------------------------------------ train: Push & Go loco and a wagon with two tipper boxes */
+var loco = new T.Group(); loco.rotation.order = 'YZX'; scene.add(loco);
+function wheel(p, x, z) { cy(p, 0.6, 0.6, 0.5, x, 0.6, z, 0x2a2d34, 'z'); cy(p, 0.34, 0.34, 0.56, x, 0.6, z, 0xf6c800, 'z'); }
+(function () {
+  var g = loco;
+  bx(g, 9.4, 0.7, 3.5, 0, 0.85, 0, 0x3b404b);
+  [-2.9, 2.6].forEach(function (x) { [-1.75, 1.75].forEach(function (z) { wheel(g, x, z); }); });
+  cy(g, 1.55, 1.55, 5.0, 1.8, 2.85, 0, 0xd4231a, 'x');
+  cy(g, 1.57, 1.57, 0.14, 4.35, 2.85, 0, 0xf4f4f4, 'x');
+  [-0.65, 0.65].forEach(function (z) { ball(g, 0.4, 4.5, 3.2, z, 0xffffff); ball(g, 0.2, 4.78, 3.2, z, 0x1c2433); });
+  bx(g, 0.2, 0.18, 1.1, 4.5, 2.3, 0, 0x1c2433);
+  bx(g, 3.4, 3.4, 3.7, -2.8, 2.6, 0, 0x1e6fd0);
+  bx(g, 3.8, 0.35, 4.1, -2.8, 4.45, 0, 0xf6c800);
+  [-1, 1].forEach(function (s) { bx(g, 1.6, 1.3, 0.1, -2.8, 3.2, s * 1.85, 0xcfe9ff); });
+  cy(g, 0.42, 0.42, 1.4, 3.2, 4.35, 0, 0x2a2d34, 'y');
+  cy(g, 0.72, 0.45, 0.35, 3.2, 5.15, 0, 0xf6c800, 'y');
+  var dome = ball(g, 0.65, 0.4, 4.4, 0, 0xf6c800); dome.scale.y = 0.8;
+  bx(g, 0.5, 0.5, 1.8, 4.8, 0.95, 0, 0x98a2ae); bx(g, 0.5, 0.5, 1.8, -4.8, 0.95, 0, 0x98a2ae);
+})();
+var wagon = new T.Group(); wagon.rotation.order = 'YZX'; scene.add(wagon);
+var boxPivots = [];
+(function () {
+  var g = wagon;
+  bx(g, 8, 0.6, 3.5, 0, 0.75, 0, 0x3b404b);
+  [-2.6, 2.6].forEach(function (x) { [-1.75, 1.75].forEach(function (z) { wheel(g, x, z); }); });
+  bx(g, 8, 0.35, 4, 0, 1.22, 0, 0xd4231a);
+  bx(g, 0.6, 0.4, 0.8, 4.3, 0.95, 0, 0x98a2ae);
+  [2, -2].forEach(function (x) {
+    bx(g, 3, 0.3, 2, x, 1.55, -1, 0x9aa1aa);                                         // 2x3 plate with hinge
+    cy(g, 0.22, 0.22, 3, x, 1.8, -2, 0x9aa1aa, 'x');
+    [-1.3, 1.3].forEach(function (dx) { cy(g, 0.3, 0.3, 0.3, x + dx, 1.8, -2, 0xd4231a, 'x'); });   // red gaskets
+    var pv = new T.Group(); pv.position.set(x, 1.9, -2); g.add(pv); boxPivots.push(pv);
+    var o = mat(0xf58220);
+    bx(pv, 4, 0.3, 4, 0, 0.15, 2, 0, { material: o });
+    bx(pv, 4, 2.4, 0.3, 0, 1.2, 0.15, 0, { material: o }); bx(pv, 4, 2.4, 0.3, 0, 1.2, 3.85, 0, { material: o });
+    bx(pv, 0.3, 2.4, 3.4, -1.85, 1.2, 2, 0, { material: o }); bx(pv, 0.3, 2.4, 3.4, 1.85, 1.2, 2, 0, { material: o });
+  });
+})();
+var boxPv = boxPivots[0];   // the front box carries the load
+var BOX_TIP = 1.85;
+var LOCO_HW = 3.0, WAG_HW = 2.6, WAG_BACK = 9.5;
+
+/* ------------------------------------------------------------------ bricks */
+var BH = 1.2;
+var brickGeo = (function () { var parts = [new T.BoxGeometry(2, BH, 2)]; for (var i = 0; i < 2; i++) for (var j = 0; j < 2; j++) { var g = new T.CylinderGeometry(0.3, 0.3, 0.28, 10); g.translate(i - 0.5, BH / 2 + 0.14, j - 0.5); parts.push(g); } return mergeGeos(parts); })();
+function q(x, y, z) { return new T.Quaternion().setFromEuler(new T.Euler(x, y, z)); }
+var BOX_SLOTS = [[-0.3, 0.9, 2.0, q(0, 0.25, 0)], [0.4, 1.75, 2.3, q(0.45, 1.0, 0)], [-0.2, 2.75, 1.8, q(0, 0.5, 0.3)]];
+var TROUGH_SLOTS = [[-2.3, -0.5, -2.8, q(0, 0.08, 0)], [0.05, -0.5, -2.75, q(0, -0.12, 0)], [2.3, -0.5, -2.85, q(0, 0.18, 0)]];
+var BRICK_COLORS = [0xf5c518, 0x1e6fd0, 0x2fa85a];
+var bricks = [];
+function holderPose(holder, slot, p, qq) {
+  var g = holder === 'box' ? boxPv : chute, sl = (holder === 'box' ? BOX_SLOTS : TROUGH_SLOTS)[slot];
+  p.set(sl[0], sl[1], sl[2]); g.localToWorld(p);
+  g.getWorldQuaternion(qq); qq.multiply(sl[3]);
+}
+function makeBricks() {
+  bricks.forEach(function (b) { scene.remove(b.mesh); }); bricks.length = 0;
+  for (var i = 0; i < cfg.bricks; i++) {
+    var m = add(new T.Mesh(brickGeo, mat(BRICK_COLORS[i], { roughness: 0.34 })));
+    bricks.push({ mesh: m, holder: 'chute', slot: i, fly: null });
+  }
+}
+function launch(b, holder, delay, dur, arc) { b.fly = { to: holder, delay: delay, t: 0, dur: dur, arc: arc, p0: null, q0: new T.Quaternion() }; }
+function count(h) { var n = 0; bricks.forEach(function (b) { if (b.holder === h && !b.fly) n++; }); return n; }
+
+/* ------------------------------------------------------------------ the hand (you) */
+var handMat = new T.MeshStandardMaterial({ color: 0xeec39a, roughness: 0.7, transparent: true, opacity: 1 });
+var hand = new T.Group(), handIn = new T.Group(); hand.rotation.order = 'YZX'; hand.add(handIn); scene.add(hand);
+(function () {
+  handIn.position.set(-3.1, 0.65, 0);           // so the group origin sits at the finger pads
+  function part(geo, x, y, z) { var m = new T.Mesh(geo, handMat); m.position.set(x, y, z); m.castShadow = true; handIn.add(m); return m; }
+  var palm = part(new T.SphereGeometry(1, 20, 14), 0, 0, 0); palm.scale.set(2.3, 0.8, 1.9);
+  [[-1.35, 2.0], [-0.45, 2.6], [0.45, 2.5], [1.35, 1.9]].forEach(function (f) {
+    var fg = new T.Group(); fg.position.set(1.9, -0.05, f[0]); fg.rotation.z = -0.3; handIn.add(fg);
+    var c = new T.Mesh(new T.CylinderGeometry(0.4, 0.4, f[1], 12), handMat); c.rotation.z = Math.PI / 2; c.position.x = f[1] / 2; c.castShadow = true; fg.add(c);
+    var tip = new T.Mesh(new T.SphereGeometry(0.4, 12, 10), handMat); tip.position.x = f[1]; fg.add(tip);
+  });
+  var th = new T.Group(); th.position.set(0.6, -0.1, 1.7); th.rotation.y = -0.7; th.rotation.z = -0.2; handIn.add(th);
+  var tc = new T.Mesh(new T.CylinderGeometry(0.45, 0.45, 2.0, 12), handMat); tc.rotation.z = Math.PI / 2; tc.position.x = 1.0; th.add(tc);
+  var tt = new T.Mesh(new T.SphereGeometry(0.45, 12, 10), handMat); tt.position.x = 2.0; th.add(tt);
+  var arm = part(new T.CylinderGeometry(1.15, 1.25, 4.2, 18), -3.8, 0, 0); arm.rotation.z = Math.PI / 2;
+})();
+var H = { p: new V3(0, 30, 0), yaw: 0, tilt: 0, op: 0 };
+
+/* ------------------------------------------------------------------ train state */
+var tr = { s: S_STATION, v: 0, state: 'halt', w: 0, label: 'Starting' };
+var chuteA = 0, boxA = 0, tootT = 0;
+var pa = new V3(), pb = new V3();
+function placeVehicle(g, s, hw) {
+  at(s + hw, pa); at(s - hw, pb);
+  g.position.set((pa.x + pb.x) / 2, (pa.y + pb.y) / 2, (pa.z + pb.z) / 2);
+  var dx = pa.x - pb.x, dz = pa.z - pb.z;
+  g.rotation.set(0, Math.atan2(-dz, dx), Math.atan2(pa.y - pb.y, Math.hypot(dx, dz)));
+}
+function slopeAt(s) { at(s + 1, pa); at(s - 1, pb); return (pa.y - pb.y) / 2; }
+function poseAll() {
+  var wig = tr.state === 'wiggle' ? 0.45 * Math.sin(tr.w * 26) * (1 - tr.w) : 0;
+  placeVehicle(loco, tr.s + wig, LOCO_HW);
+  placeVehicle(wagon, tr.s + wig - WAG_BACK, WAG_HW);
+  boxPv.rotation.x = -boxA;
+  chute.rotation.x = -chuteA; lever.rotation.x = -chuteA;
+  loco.updateMatrixWorld(true); wagon.updateMatrixWorld(true); chute.updateMatrixWorld(true); lever.updateMatrixWorld(true);
+}
+function knobPos(o) { return o.set(0, LEVER_KNOB, 0).applyMatrix4(lever.matrixWorld); }
+function boxEdge(o) { return o.set(0, 2.4, 4.0).applyMatrix4(boxPv.matrixWorld); }
+function trainDir(o) { at(tr.s + 1, pa); at(tr.s - 1, pb); return o.set(pa.x - pb.x, 0, pa.z - pb.z).normalize(); }
+function wagonRear(o) { at(tr.s - WAG_BACK - 4.4, o); o.y += 1.5; return o; }
+function yawOf(d) { return Math.atan2(-d.z, d.x); }
+
+/* ------------------------------------------------------------------ jobs: what you do, step by step */
+var job = null;
+function runJob(steps) { job = { steps: steps, i: 0, t: 0 }; if (steps[0].start) steps[0].start(); }
+function stepJob(dt) {
+  if (!job) return;
+  var st = job.steps[job.i]; job.t += dt;
+  var u = Math.min(1, job.t / st.d);
+  if (st.f) st.f(u);
+  if (u >= 1) {
+    if (st.end) st.end();
+    job.i++; job.t = 0;
+    if (job.i >= job.steps.length) job = null; else if (job.steps[job.i].start) job.steps[job.i].start();
+  }
+}
+var from = new V3(), to = new V3(), dir = new V3();
+function arcTo(u, lift) { var e = smooth(u); H.p.lerpVectors(from, to, e); H.p.y += lift * Math.sin(Math.PI * e); }
+function pushSteps() {
+  return [
+    { d: 0.8, start: function () { from.copy(H.p); tr.label = 'Waiting for your push'; },
+      f: function (u) { wagonRear(to); trainDir(dir); to.addScaledVector(dir, -0.9); H.yaw = yawOf(dir); H.tilt = -0.15; arcTo(u, 2.5); } },
+    { d: 0.35, f: function (u) { wagonRear(H.p); trainDir(dir); H.p.addScaledVector(dir, -0.9 + 0.9 * smooth(u)); },
+      end: function () { tr.state = 'run'; tr.v = 0; tr.label = ''; log('You push the train: off it goes'); } },
+    { d: 0.6, start: function () { from.copy(H.p); }, f: function (u) { H.p.copy(from); H.p.y += 5 * u; H.op = 1 - u; } }
+  ];
+}
+function stationJob() {
+  var steps = [
+    { d: 0.8, start: function () { knobPos(to); from.copy(to).add(new V3(-4, 7, 0)); H.yaw = 0; H.tilt = 0; tr.label = 'Waiting for you to rock the lever'; },
+      f: function (u) { knobPos(to); arcTo(u, 0); H.op = clamp(u * 2.5, 0, 1); } },
+    { d: 0.7, f: function (u) { chuteA = CHUTE_TIP * smooth(u); poseAll(); knobPos(H.p); } },
+    { d: 0.3, start: function () {
+        var n = 0; tr.label = 'Loading the box';
+        bricks.forEach(function (b) { if (b.holder === 'chute') { launch(b, 'box', n * 0.2, 0.5, 0.5); n++; } });
+        if (n) log('You rock the lever: ' + n + (n === 1 ? ' brick pours' : ' bricks pour') + ' into the box');
+        else log('You rock the lever, but the chute is empty');
+      }, f: function () { knobPos(H.p); } },
+    { d: 0.9, f: function () { knobPos(H.p); } },
+    { d: 0.5, f: function (u) { chuteA = CHUTE_TIP * (1 - smooth(u)); poseAll(); knobPos(H.p); } }
+  ];
+  return steps.concat(pushSteps());
+}
+function crownJob() {
+  var launched = false;
+  var steps = [
+    { d: 0.9, start: function () { boxEdge(to); from.copy(to).add(new V3(0, 7, -4)); H.yaw = -Math.PI / 2; H.tilt = 0.25; tr.label = 'Waiting for you to tip the box'; },
+      f: function (u) { boxEdge(to); arcTo(u, 0); H.op = clamp(u * 2.5, 0, 1); } },
+    { d: 1.0, start: function () { tr.label = 'Tipping into the chute'; },
+      f: function (u) {
+        boxA = BOX_TIP * smooth(u); poseAll(); boxEdge(H.p);
+        if (!launched && boxA > 1.0) {
+          launched = true; var n = 0;
+          bricks.forEach(function (b) { if (b.holder === 'box') { launch(b, 'chute', n * 0.16, 0.55, 0.7); n++; } });
+          log(n ? 'You tip the box: ' + n + (n === 1 ? ' brick drops' : ' bricks drop') + ' into the chute' : 'You tip the box, but it is empty');
+        }
+      } },
+    { d: 0.8, f: function () { boxEdge(H.p); } },
+    { d: 0.6, f: function (u) { boxA = BOX_TIP * (1 - smooth(u)); poseAll(); boxEdge(H.p); } }
+  ];
+  return steps.concat(pushSteps());
+}
+
+/* ------------------------------------------------------------------ simulation step */
+var BRAKE = 40, ACC = 14;
+function stopAhead() {   // the next stop along the line and how far it is
+  var a = ((S_STATION - tr.s) % L + L) % L, b = ((S_CROWN - tr.s) % L + L) % L;
+  if (a < 1e-6) a += L; if (b < 1e-6) b += L;     // the brick the train is sitting on does not count
+  return a < b ? { kind: 'station', d: a } : { kind: 'crown', d: b };
+}
+function stepSim() {
+  simTime += DT;
+  if (tr.state === 'run') {
+    var nx = stopAhead(), v0 = cfg.cms / 1.6, sl = slopeAt(tr.s);
+    var vt = v0 * (sl > 0 ? 1 - 0.95 * sl : 1 - 0.5 * sl);
+    var vmax = Math.sqrt(2 * BRAKE * Math.max(0, nx.d));
+    var want = Math.min(vt, vmax);
+    tr.v = tr.v < want ? Math.min(want, tr.v + ACC * DT) : want;
+    var ds = tr.v * DT, before = tr.s;
+    if (nx.d <= ds + 0.01) { tr.s = nx.kind === 'station' ? S_STATION : S_CROWN; tr.v = 0; arrive(nx.kind); }
+    else tr.s = (tr.s + ds) % L;
+    var sd = ((S_STAR - before) % L + L) % L;
+    if (sd > 0 && sd <= ds + 1e-6 && tr.state === 'run') { tootT = 1.6; log('Star brick: toot toot! Here comes the hill'); }
+  } else if (tr.state === 'wiggle') {
+    tr.w += DT;
+    if (tr.w >= 1) { tr.state = 'halt'; tr.w = 0; runJob(stationJob()); }
+  }
+  if (tootT > 0) tootT -= DT;
+  poseAll();
+  stepJob(DT);
+  bricks.forEach(function (b) {
+    if (!b.fly) return;
+    var f = b.fly;
+    if (f.delay > 0) { f.delay -= DT; return; }
+    if (!f.p0) { f.p0 = b.mesh.position.clone(); f.q0.copy(b.mesh.quaternion); }
+    f.t += DT;
+    if (f.t >= f.dur) {
+      b.holder = f.to; b.fly = null;
+      if (f.to === 'chute') stats.lifted++;
+    }
+  });
+}
+function arrive(kind) {
+  if (kind === 'station') {
+    tr.state = 'wiggle'; tr.w = 0; tr.label = 'Wiggling on the wrench brick';
+    stats.laps++;
+    log('Wrench brick: wiggle, then stop under the chute' + (stats.laps > 1 ? ' (lap ' + stats.laps + ')' : ''));
+  } else {
+    tr.state = 'halt'; tr.label = 'Stopped on the clock brick';
+    log('Clock brick: stop on top of the bridge');
+    runJob(crownJob());
+  }
+}
+function resetSim() {
+  tr.s = S_STATION; tr.v = 0; tr.state = 'halt'; tr.w = 0; tr.label = 'Starting';
+  chuteA = 0; boxA = 0; tootT = 0; job = null; H.op = 0;
+  stats.laps = 1; stats.lifted = 0; simTime = 0; logItems.length = 0; logDirty = true;
+  makeBricks(); poseAll();
+  bricks.forEach(function (b) { holderPose(b.holder, b.slot, b.mesh.position, b.mesh.quaternion); });
+  log('The train waits at the station, under the full chute');
+  runJob([{ d: 0.8 }].concat(stationJob()));
+}
+
+/* ------------------------------------------------------------------ sync meshes */
+var bp = new V3(), bq = new T.Quaternion();
+function syncVisuals() {
+  poseAll();
+  bricks.forEach(function (b) {
+    if (b.fly && b.fly.p0) {
+      var f = b.fly, u = clamp(f.t / f.dur, 0, 1);
+      holderPose(f.to, b.slot, bp, bq);
+      b.mesh.position.lerpVectors(f.p0, bp, u); b.mesh.position.y += f.arc * 4 * u * (1 - u);
+      b.mesh.quaternion.copy(f.q0).slerp(bq, u);
+    } else if (!b.fly) holderPose(b.holder, b.slot, b.mesh.position, b.mesh.quaternion);
+  });
+  hand.visible = H.op > 0.01; handMat.opacity = H.op;
+  hand.position.copy(H.p); hand.rotation.set(0, H.yaw, -H.tilt);
+}
+
+/* ------------------------------------------------------------------ camera */
+var view = { tx: 34, ty: 3, tz: 0, az: 0.62, el: 0.8, dist: 160 };
+var goal = Object.assign({}, view);
+var camMode = 'overview';
+function fitDist(halfW, halfH) {
+  var t = Math.tan(camera.fov * Math.PI / 360), a = camera.aspect || 1.6;
+  return clamp(Math.max(halfH / t, halfW / (t * a)), 30, 420);
+}
+var PRESETS = {
+  overview: function () { return { tx: 34, ty: 2, tz: 4, az: 0.62, el: 0.78, dist: fitDist(66, 46) }; },
+  follow:   function () { return { tx: loco.position.x, ty: loco.position.y + 2, tz: loco.position.z, az: 0.8, el: 0.5, dist: 46 }; },
+  station:  function () { return { tx: CROSS_X, ty: 7, tz: 6, az: -0.8, el: 0.3, dist: 50 }; },
+  crown:    function () { return { tx: CROSS_X - 2, ty: 8, tz: 3, az: -0.55, el: 0.5, dist: 46 }; },
+  plan:     function () { return { tx: 34, ty: 0, tz: -5, az: 0, el: 1.53, dist: fitDist(62, 56) }; }
+};
+function setCam(name, instant) {
+  camMode = name; Object.assign(goal, PRESETS[name]());
+  if (instant) Object.assign(view, goal);
+  document.querySelectorAll('#seg-cam button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.v === name)); });
+}
+function updateCamera(dt) {
+  if (camMode === 'follow') { goal.tx = loco.position.x; goal.ty = loco.position.y + 2; goal.tz = loco.position.z; }
+  var k = 1 - Math.exp(-dt * 5);
+  ['tx', 'ty', 'tz', 'az', 'el', 'dist'].forEach(function (key) { view[key] += (goal[key] - view[key]) * k; });
+  var ce = Math.cos(view.el), se = Math.sin(view.el);
+  camera.position.set(view.tx + view.dist * Math.sin(view.az) * ce, view.ty + view.dist * se, view.tz + view.dist * Math.cos(view.az) * ce);
+  camera.lookAt(view.tx, view.ty, view.tz);
+}
+(function input() {
+  var ptrs = new Map(), lastD = 0;
+  function free() { if (camMode === 'follow') return; camMode = 'free'; document.querySelectorAll('#seg-cam button').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); }); }
+  function pan(dx, dy) {
+    var f = view.dist * 0.0014, rx = Math.cos(view.az), rz = -Math.sin(view.az), fx = -Math.sin(view.az), fz = -Math.cos(view.az);
+    goal.tx += -rx * dx * f + fx * dy * f; goal.tz += -rz * dx * f + fz * dy * f;
+    if (camMode === 'follow') { camMode = 'free'; document.querySelectorAll('#seg-cam button').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); }); }
+  }
+  canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  canvas.addEventListener('pointerdown', function (e) { canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, btn: e.button }); lastD = 0; });
+  function up(e) { ptrs.delete(e.pointerId); lastD = 0; }
+  canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+  canvas.addEventListener('pointermove', function (e) {
+    var p = ptrs.get(e.pointerId); if (!p) return;
+    var dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+    if (ptrs.size === 1) {
+      if (p.btn === 2 || e.shiftKey) pan(dx, dy);
+      else { goal.az -= dx * 0.006; goal.el = clamp(goal.el + dy * 0.006, 0.08, 1.55); free(); }
+    } else if (ptrs.size === 2) {
+      var a = Array.from(ptrs.values()), d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
+      if (lastD) goal.dist = clamp(goal.dist * (lastD / d), 14, 420);
+      lastD = d; pan(dx / 2, dy / 2);
+    }
+  });
+  canvas.addEventListener('wheel', function (e) { e.preventDefault(); goal.dist = clamp(goal.dist * Math.exp(e.deltaY * 0.001), 14, 420); }, { passive: false });
+})();
+
+/* ------------------------------------------------------------------ labels */
+var TAGS = [
+  { text: 'Bridge 10426', pos: [9, 8.5, 0], c: '#7ea6d6' },
+  { text: 'Clock brick: stop', pos: [posClock.x, posClock.y + 1.2, posClock.z], c: '#e2541c' },
+  { text: 'Orange arch: far side only', pos: [BRIDGE / 2 + 9, HB + 4.8, -3.0], c: '#f58220' },
+  { text: 'Chute 4775 from 10428', pos: [CROSS_X, 15.2, 14], c: '#f2b13b' },
+  { text: 'Lever: your job', get: function (o) { return knobPos(o).add(new V3(0, 1.3, 0)); }, you: true },
+  { text: 'Crossbar 4777 on two stacks of five 2×4 bricks', pos: [CROSS_X + 5, 3.6, PIV.z + 2.2], c: '#2f6db5' },
+  { text: 'Station track 5370', pos: [CROSS_X - 4.2, 1.4, 13], c: '#b9c1ca' },
+  { text: 'Wrench brick: wiggle, stop', pos: [posWrench.x + 2, posWrench.y + 1.1, posWrench.z + 2], c: '#f6b400' },
+  { text: 'Star brick: toot', pos: [posStar.x, posStar.y + 1.1, posStar.z], c: '#a66ad6' },
+  { text: 'Tipper box 35960', get: function (o) { return o.set(0, 3.2, 2).applyMatrix4(boxPv.matrixWorld); }, c: '#f58220' },
+  { text: '18 curves 6378: 15 from 10428 + 3 extra', pos: [-18, 1.6, -18], c: '#9ba3ad' },
+  { text: '♪ toot toot', get: function (o) { return o.copy(loco.position).add(new V3(0, 7.5, 0)); }, toot: true }
+];
+var tagLayer = $('#tags');
+TAGS.forEach(function (t) {
+  t.el = document.createElement('span'); t.el.className = 'tag' + (t.you ? ' you' : '') + (t.toot ? ' toot' : '');
+  t.el.textContent = t.text; if (t.c) t.el.style.setProperty('--c', t.c);
+  if (t.pos) t.v = new V3(t.pos[0], t.pos[1], t.pos[2]); else t.v = new V3();
+  tagLayer.appendChild(t.el);
+});
+var tv = new V3();
+function updateTags() {
+  tagLayer.style.display = cfg.labels ? '' : 'none'; if (!cfg.labels) return;
+  var w = innerWidth, h = innerHeight;
+  TAGS.forEach(function (t) {
+    if (t.get) t.get(t.v);
+    tv.copy(t.v).project(camera);
+    var vis = tv.z < 1 && tv.z > -1 && Math.abs(tv.x) < 1.1 && Math.abs(tv.y) < 1.1;
+    if (t.toot) vis = vis && tootT > 0;
+    if (t.you) vis = vis && !!job && H.op > 0.5 && chuteA < 0.01 && camMode !== 'plan' && tr.label.indexOf('lever') >= 0;
+    t.el.style.display = vis ? '' : 'none';
+    if (vis) t.el.style.transform = 'translate(' + ((tv.x * 0.5 + 0.5) * w).toFixed(1) + 'px,' + ((-tv.y * 0.5 + 0.5) * h).toFixed(1) + 'px) translate(-50%,-100%)';
+  });
+}
+
+/* ------------------------------------------------------------------ HUD */
+var el = { laps: $('#s-laps'), lift: $('#s-lift'), wagon: $('#s-wagon'), chute: $('#s-chute'), state: $('#s-state'), log: $('#log') };
+var last = {}, logItems = [], logDirty = true;
+function fmt(t) { var s = Math.floor(t); return ('0' + Math.floor(s / 60)).slice(-2) + ':' + ('0' + (s % 60)).slice(-2); }
+function log(msg) { logItems.unshift({ t: simTime, msg: msg }); if (logItems.length > 6) logItems.pop(); logDirty = true; }
+function setText(k, node, v) { if (last[k] !== v) { last[k] = v; node.textContent = v; } }
+function stateText() {
+  if (tr.state !== 'run') return tr.label || 'Stopped';
+  var f = ((L - tr.s) % L + L) % L, sl = slopeAt(tr.s);
+  if (f <= BRIDGE + 0.5) return sl > 0.03 ? 'Climbing the bridge' : sl < -0.03 ? 'Rolling down the bridge' : 'On top of the bridge';
+  if (Math.abs(tr.s - S_UNDER) < 6) return 'Under the bridge';
+  return tr.v < 0.6 * cfg.cms / 1.6 ? 'Setting off' : 'Driving round the loop';
+}
+function updateHud() {
+  setText('laps', el.laps, String(stats.laps));
+  setText('lift', el.lift, String(stats.lifted));
+  setText('wagon', el.wagon, String(count('box')));
+  setText('chute', el.chute, String(count('chute')));
+  setText('state', el.state, stateText());
+  if (logDirty) {
+    logDirty = false;
+    el.log.innerHTML = logItems.map(function (l) { return '<li><time>' + fmt(l.t) + '</time><span>' + l.msg.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</span></li>'; }).join('');
+  }
+}
+
+/* ------------------------------------------------------------------ controls */
+function setPressed(sel, v) { document.querySelectorAll(sel + ' button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.v === String(v))); }); }
+setPressed('#seg-speed', cfg.speed);
+$('#seg-speed').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; cfg.speed = parseFloat(b.dataset.v); setPressed('#seg-speed', cfg.speed); });
+$('#seg-cam').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) setCam(b.dataset.v); });
+function togglePlay() { paused = !paused; $('#b-play').textContent = paused ? 'Play' : 'Pause'; }
+$('#b-play').addEventListener('click', togglePlay);
+function togglePop(id, btn) {
+  var node = $(id), open = node.hidden;
+  ['#tune', '#help'].forEach(function (s) { $(s).hidden = true; });
+  ['#b-tune', '#b-help'].forEach(function (s) { $(s).setAttribute('aria-expanded', 'false'); });
+  if (open) { node.hidden = false; $(btn).setAttribute('aria-expanded', 'true'); }
+}
+$('#b-tune').addEventListener('click', function () { togglePop('#tune', '#b-tune'); });
+$('#b-help').addEventListener('click', function () { togglePop('#help', '#b-help'); });
+(function () {
+  var rb = $('#r-bricks'), ob = $('#o-bricks'), rc = $('#r-cms'), oc = $('#o-cms');
+  rb.addEventListener('input', function () { ob.textContent = rb.value; });
+  rb.addEventListener('change', function () { cfg.bricks = parseInt(rb.value, 10); resetSim(); });
+  rc.addEventListener('input', function () { cfg.cms = parseInt(rc.value, 10); oc.textContent = rc.value + ' cm/s'; });
+})();
+$('#c-labels').addEventListener('change', function (e) { cfg.labels = e.target.checked; });
+$('#b-reset').addEventListener('click', resetSim);
+window.addEventListener('keydown', function (e) {
+  if (e.target && /INPUT|BUTTON|SELECT|TEXTAREA/.test(e.target.tagName) && (e.code === 'Space' || e.key === 'r' || e.key === 'R')) return;
+  if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+  else if (e.key === 'r' || e.key === 'R') resetSim();
+  else if (e.key >= '1' && e.key <= '5') setCam(['overview', 'follow', 'station', 'crown', 'plan'][parseInt(e.key, 10) - 1]);
+});
+
+/* ------------------------------------------------------------------ main loop */
+function resize() {
+  var w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', function () { resize(); if (camMode === 'overview' || camMode === 'plan') setCam(camMode); });
+resize();
+resetSim();
+setCam('overview', true);
+
+var acc = 0, lastT = performance.now(), hudT = 0;
+function frame(now) {
+  var real = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+  if (!paused) {
+    acc += real * cfg.speed;
+    var t0 = performance.now(), guard = 0;
+    while (acc >= DT && guard < 80) { stepSim(); acc -= DT; guard++; if (performance.now() - t0 > 12) break; }
+    if (acc > 0.2) acc = 0.05;
+  }
+  syncVisuals(); updateCamera(real); renderer.render(scene, camera); updateTags();
+  hudT += real; if (hudT > 0.1) { hudT = 0; updateHud(); }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.__sim = {
+  step: function (n) { for (var i = 0; i < n; i++) { stepSim(); if (i % 30 === 0) syncVisuals(); } syncVisuals(); },
+  stats: stats, tr: tr, cfg: cfg, resetSim: resetSim, time: function () { return simTime; },
+  L: L, S: { station: S_STATION, crown: S_CROWN, star: S_STAR, under: S_UNDER }, CROSS_X: CROSS_X,
+  counts: function () { return { box: count('box'), chute: count('chute'), flying: bricks.filter(function (b) { return b.fly; }).length }; },
+  pieces: function () { return { curves: SEQ.filter(function (p) { return p[0] === 'C'; }).length, straights: SEQ.filter(function (p) { return p[0] === 'S'; }).length, gap: L - FS[N - 2] }; },
+  setCam: setCam,
+  look: function (o) { camMode = 'free'; Object.assign(goal, o); Object.assign(view, goal); }
+};
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DUPLO Big Loader</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1c2433; --mute:#5b6576; --line:#dde1e7; --accent:#0f8f84; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171c; --card:#1d2128; --ink:#e7eaef; --mute:#9aa3b2; --line:#2e343e; --accent:#2cc4b5; } }
+  body { margin:0; font:16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:860px; margin:auto; padding:40px 24px; }
+  h1 { font-size:30px; margin:0 0 8px; }
+  .lead { color:var(--mute); font-size:18px; margin:0 0 28px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:14px; }
+  a.card { display:block; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; color:var(--ink); text-decoration:none; }
+  a.card:hover { border-color:var(--accent); }
+  a.card b { display:block; color:var(--accent); font-size:17px; margin-bottom:4px; }
+  a.card span { color:var(--mute); font-size:14px; }
+  h2 { font-size:18px; margin:32px 0 8px; }
+  ol { padding-left:20px; }
+  .fine { color:var(--mute); font-size:13px; margin-top:36px; }
+  a { color:var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>DUPLO Big Loader</h1>
+  <p class="lead">A hands-free brick loader for the LEGO DUPLO Big Interactive Community Train (10428) and the Train Bridge and Tracks set (10426). The train runs a figure 8 forever, picking up bricks under the bridge and tipping them back on top.</p>
+  <div class="grid">
+    <a class="card" href="sim-v2.html"><b>Simulation v2</b><span>3D, runs forever. Uses five 3D-printed parts.</span></a>
+    <a class="card" href="plan.html"><b>Plan v2</b><span>Layout, how each lap works, parts list, build order, risks.</span></a>
+    <a class="card" href="parts.html"><b>Printed parts (STL)</b><span>View and download the skip, lug, hook, ramp, funnel and test pieces.</span></a>
+    <a class="card" href="sim-v1.html"><b>Simulation v1</b><span>The all-LEGO version, with a hand tip at the station and on the bridge.</span></a>
+  </div>
+  <h2>Making the printed parts</h2>
+  <ol>
+    <li>Print the three test pieces: stud fit, hinge fit and the gauge.</li>
+    <li>Set the fit and the measured sizes at the top of <a href="https://github.com/dvasdekis/duplo-loader/blob/main/cad/parts.py">cad/parts.py</a>, then run <code>pip install manifold3d numpy</code> and <code>python parts.py</code> to rebuild the STLs.</li>
+    <li>Print the five parts. The skip snaps into the set's own red DUPLO hinge plate, the one the tipper box uses.</li>
+  </ol>
+  <p>Source: <a href="https://github.com/dvasdekis/duplo-loader">github.com/dvasdekis/duplo-loader</a></p>
+  <p class="fine">Fan-made. LEGO and DUPLO are trademarks of the LEGO Group, which does not sponsor or endorse this project. Printed parts aren't toy-tested like real DUPLO: use thick walls, sand the edges, and keep an adult nearby. Part geometry for the hinge and studs was checked against the LDraw parts library.</p>
+</main>
+</body>
+</html>
