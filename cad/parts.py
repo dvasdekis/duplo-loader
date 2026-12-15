@@ -299,16 +299,20 @@ def coupon_hinge():
 
 
 def gauge():
-    """Comb gauge: slots 10-16 mm and 3-6 mm. Slide it over the bridge deck edge and the chute side wall
-    to read DECK_T and CHUTE_WALL_T."""
-    sizes = [10, 11, 12, 12.8, 13.5, 14, 15, 16, 3, 4, 4.8, 5.5, 6]
-    x, part = 0.0, None
-    body = box(0, 8 + sum(s + 6 for s in sizes), 0, 28, 0, 4)
-    for s in sizes:
-        x += 6
-        body = body - box(x, x + s, 8, 30, -1, 5)
-        x += s
-    return body
+    """Two flat combs: slots 10-16 mm for the bridge deck edge, 3-6 mm for the chute side wall.
+    Slide them over the edge and read the size that fits snugly; set DECK_T and CHUTE_WALL_T."""
+    out, z0 = [], 0.0
+    for sizes in ([10, 11, 12, 12.8, 13.5, 14, 15, 16], [3, 4, 4.8, 5.5, 6]):
+        x, cuts = 6.0, []
+        for s in sizes:
+            cuts.append(box(x, x + s, -1, 5, z0 + 8, z0 + 30))
+            x += s + 6
+        body = box(0, x, 0, 4, z0, z0 + 28)
+        for c in cuts:
+            body = body - c
+        out.append(body)
+        z0 += 36
+    return union(out)
 
 
 PARTS = {
