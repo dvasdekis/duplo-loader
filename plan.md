@@ -103,8 +103,18 @@ The same parts as v1. Of the tipper-box kit, **one red hinge plate (65084) stays
 | Action brick, star (purple) | 35962pb08 | 1 | 10428 |
 | Brick 2×4 | 3011 | 10 | any DUPLO bricks |
 | Brick 2×2, the cargo | 3437 | 3 | any DUPLO bricks |
+| Crossing (X, 60°), optional | 6376 | 1 | used, or a copy: see below |
 
 **To buy:** the 10426 Train Bridge and Tracks set, and 3 curved track pieces (6378).
+
+**Optional: a crossing.** The Big Loader doesn't need one: its figure 8 crosses itself on the bridge, and the station under the bridge depends on that. A flat crossing is for growing the layout. DUPLO's only one is the crossover 6376, an X where two tracks cross at 60°, about 14 × 12 studs. LEGO stopped making it years ago (BrickLink lists 1993–2008), so either buy one used on BrickLink, or buy the AliExpress copy (the "Cross Rail" option of the track listing in the links below, about AU$9.50 for two, which buyers say fits DUPLO). A free printable copy is on Printables, if your printer friend would rather print one. Nobody makes a "+" (90°) crossing for today's DUPLO track.
+
+How it fits:
+
+- **Joints:** the same joint as the 10426 and 10428 track. The joint hasn't changed since 1993, and the crossover has been shown joined to today's light-grey curves and switches.
+- **Angle:** 60° is two curves. A curve after the crossing lands about half a stud off the stud grid; the joints have enough play to take that up on the floor.
+- **Train and printed parts:** the train runs straight through it. The lowest printed part, the skip's pad, hangs 4.4 mm above the rail tops and 42 mm right of the track's centre, so it crosses the other track with 4.4 mm to spare (no track piece rises above its rails). The trip lug's post starts 25 mm above the rails.
+- **Layout:** a figure 8 through a 60° crossing turns 300° in each loop, which takes 10 curves a loop, 20 in all. This layout crosses at 90° under the bridge, so each loop is 9 curves, 18 in all: with the crossing you'd need 2 more curves.
 
 ## Build and test order
 
@@ -139,6 +149,7 @@ The same parts as v1. Of the tipper-box kit, **one red hinge plate (65084) stays
 - [LDraw parts library](https://library.ldraw.org/) (geometry of the hinge plate, tipper box, track and DUPLO studs)
 - [BrickArchitect: 65084](https://brickarchitect.com/parts/65084)
 - [MakerWorld: DUPLO-compatible action bricks](https://makerworld.com/en/models/2192883-duplo-compatible-action-bricks)
-- [onemetre.net: DUPLO track dimensions](https://www.onemetre.net/OtherTopics/Duplo/Track%20dims/DuploTrack.htm)
+- [onemetre.net: DUPLO track dimensions](https://www.onemetre.net/OtherTopics/Duplo/Track%20dims/DuploTrack.htm) (track generations, and the 60° crossover with today's curves and switches)
+- [BrickLink 6376 crossover](https://www.bricklink.com/v2/catalog/catalogitem.page?P=6376), [AliExpress DUPLO-size track with the "Cross Rail" option](https://www.aliexpress.com/item/1005009683042405.html), [printable 60° crossing on Printables](https://www.printables.com/model/73794-lego-duplo-train-track-crossing-60deg)
 
 Fan-made. LEGO and DUPLO are trademarks of the LEGO Group, which does not sponsor or endorse this project.
