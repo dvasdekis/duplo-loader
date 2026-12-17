@@ -137,6 +137,22 @@ def duplo_plate(nx, nz, fit=FIT, studs=True):
             keep.append(box(min(face, s * inner_x), max(face, s * inner_x), 0, PLATE_H - WALL + 0.1,
                             z - RIB_W / 2, z + RIB_W / 2))
     plate = (body - cav) + union(keep)
+    # Self-supporting roof: above the height the studs below reach into the plate, the walls and tubes
+    # slope inward at 45 degrees and the tubes' unused insides close in a cone. So the underside prints
+    # without supports; only small bridges (about 4 mm) are left over each stud.
+    y0, y1 = STUD_H + 0.6, PLATE_H - WALL + 0.05
+    h = y1 - y0
+    ix, iz = lx / 2 - WALL, lz / 2 - WALL
+    room = box(-ix, ix, y0, y1, -iz, iz)
+    air = M.batch_hull([box(-ix, ix, y0, y0 + 0.01, -iz, iz), box(-ix + h, ix - h, y1 - 0.01, y1, -iz + h, iz - h)])
+    roof = [room - air]
+    for i in range(nx - 1):
+        for j in range(nz - 1):
+            x, z = (sx[i] + sx[i + 1]) / 2, (sz[j] + sz[j + 1]) / 2
+            od, ri = TUBE_OD / 2 - fit, TUBE_ID / 2
+            roof.append((cyl_y(od, y0, y1, x, z, r2=od + h) - cyl_y(ri, y0 - 1, y1 + 1, x, z)) ^ room)
+            roof.append(cyl_y(ri + 0.05, y1 - ri, y1, x, z) - cyl_y(ri, y1 - ri - 0.01, y1 + 0.01, x, z, r2=0.0))
+    plate = plate + union(roof)
     if studs:
         st = []
         for x in sx:

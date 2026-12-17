@@ -64,7 +64,7 @@ Why not keep the real tipper box? Its hinge-side wall is as tall as the far wall
 
 STLs and the generator are on the [printed parts page](parts.html). All sizes come from one Python script, `cad/parts.py`; change a number and rebuild.
 
-Every STL is already turned the way it should print, and none needs supports: each was sliced at 0.2 mm layers and checked for floating islands and for anything leaning out more than 45°. The only flat ceilings left are short bridges, about 10 mm at most (the hollow undersides of the plates).
+Every STL is already turned the way it should print, and none needs supports: each was sliced at 0.2 mm layers and checked for floating islands and for anything leaning out more than 45°. The only flat ceilings left are short bridges, about 6 mm at most, inside the hollow undersides of the two plates: above the height the wagon's studs reach, the inside walls and tubes slope in at 45°. Turn supports off for the plates; supports in there would stick inside the tubes and spoil the grip.
 
 | Part | Where it goes | Notes |
 | --- | --- | --- |
