@@ -20,6 +20,10 @@
   .part[aria-pressed="true"] { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent) inset; }
   .part b { display:block; font-size:14px; }
   .part span { color:var(--mute); font-size:13px; }
+  .tag { display:inline-block; font-size:12px; font-weight:600; color:#0b6b62; background:#d5f3ef; border-radius:999px; padding:1px 8px; margin-right:6px; }
+  @media (prefers-color-scheme: dark) { .tag { color:#9ff0e6; background:#173f3b; } }
+  .part .how { display:block; margin-top:3px; }
+  .banner { background:var(--card); border:1px solid var(--accent); border-radius:8px; padding:10px 12px; margin:0 0 10px; font-size:14px; }
   .view { background:var(--card); border:1px solid var(--line); border-radius:8px; overflow:hidden; display:flex; flex-direction:column; min-height:520px; }
   #cv { flex:1; min-height:440px; position:relative; }
   #cv canvas { display:block; width:100%; height:100%; }
@@ -37,6 +41,7 @@
 </header>
 <main>
   <div>
+    <p class="banner"><span class="tag">No supports</span><b>All nine parts print without supports.</b> Each STL is already turned the way it prints, so slice it as it comes and leave supports off. The only flat ceilings are short bridges, about 6 mm at most, inside the two plates.</p>
     <div class="list" id="list"></div>
     <p class="note">Print the three test pieces first, then set <code>FIT</code>, <code>PIN_R</code>, <code>DECK_T</code> and <code>CHUTE_WALL_T</code> in <code>cad/parts.py</code> and rebuild with <code>python parts.py</code>. Drag to turn, scroll to zoom. Sizes are millimetres; a grid square is one DUPLO stud (16 mm).</p>
   </div>
@@ -50,15 +55,15 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 var PARTS = [
-  ['skip_tray', 'Skip: tray', 'The skip\'s box. Floor down. Its front rail drops into the hinge piece; its back rail takes the arm.'],
-  ['skip_hinge', 'Skip: hinge (print first)', 'Two hinge pieces, pins 2.2 mm (1 notch) and 2.4 mm (2 notches). Snap each into the set\'s red hinge plate (65084); keep the one that clicks in and swings freely.'],
-  ['skip_arm', 'Skip: arm', 'Slides up onto the tray\'s back rail; its pad rides the ramp. Prints upside down.'],
-  ['lug_plate', 'Lug plate', '4×4 plate for the wagon\'s front spot; the post trips the chute hook. Studs up, supports off: the underside is self-supporting.'],
-  ['chute_hook', 'Chute hook', 'Strapped under the orange chute with two zip ties. Prints lying on its side.'],
-  ['ramp', 'Ramp', 'On the bridge deck; lifts the skip\'s pad, then drops it.'],
-  ['funnel', 'Funnel', 'Clamps on the bridge deck edge and drops bricks into the chute. Prints standing on one side wall; use a brim.'],
-  ['test_stud_fit', 'Test: stud fit', 'Three 2×2 plates (1, 2, 3 notches = fit 0.0, 0.1, 0.2 mm). Studs up, supports off.'],
-  ['test_gauge', 'Test: gauge', 'Slots to measure the bridge deck edge and the chute wall.']
+  ['skip_tray', 'Skip: tray', 'The skip\'s box. Its front rail drops into the hinge piece; its back rail takes the arm.', 'Floor down'],
+  ['skip_hinge', 'Skip: hinge (print first)', 'Two hinge pieces, pins 2.2 mm (1 notch) and 2.4 mm (2 notches). Snap each into the set\'s red hinge plate (65084); keep the one that clicks in and swings freely.', 'Flat side down'],
+  ['skip_arm', 'Skip: arm', 'Slides up onto the tray\'s back rail; its pad rides the ramp.', 'Upside down'],
+  ['lug_plate', 'Lug plate', '4×4 plate for the wagon\'s front spot; the post trips the chute hook. The underside slopes in at 45° above stud height, so it holds itself up.', 'Studs up'],
+  ['chute_hook', 'Chute hook', 'Strapped under the orange chute with two zip ties.', 'Lying on its side'],
+  ['ramp', 'Ramp', 'On the bridge deck; lifts the skip\'s pad, then drops it.', 'Flat side down'],
+  ['funnel', 'Funnel', 'Clamps on the bridge deck edge and drops bricks into the chute.', 'Standing on one side wall, with a brim'],
+  ['test_stud_fit', 'Test: stud fit', 'Three 2×2 plates (1, 2, 3 notches = fit 0.0, 0.1, 0.2 mm).', 'Studs up'],
+  ['test_gauge', 'Test: gauge', 'Slots to measure the bridge deck edge and the chute wall.', 'Flat'],
 ];
 var list = document.getElementById('list'), cv = document.getElementById('cv'), msg = document.getElementById('msg');
 var dims = document.getElementById('dims'), dl = document.getElementById('dl');
@@ -97,12 +102,12 @@ function show(i) {
     grid.rotation.x = Math.PI / 2; scene.add(grid);
     var r = Math.max(s.x, s.y, s.z);
     ctl.target.set(0, 0, s.z / 2); cam.position.set(r * 1.4, -r * 1.9, r * 1.3); ctl.update();
-    dims.textContent = s.x.toFixed(1) + ' × ' + s.y.toFixed(1) + ' × ' + s.z.toFixed(1) + ' mm · ' + p[2];
+    dims.textContent = s.x.toFixed(1) + ' × ' + s.y.toFixed(1) + ' × ' + s.z.toFixed(1) + ' mm · No supports, prints ' + p[3].toLowerCase() + ' (as shown) · ' + p[2];
   }, undefined, function () { msg.textContent = 'Could not load ' + p[0] + '.stl'; });
 }
 PARTS.forEach(function (p, i) {
   var b = document.createElement('button'); b.className = 'part'; b.type = 'button';
-  b.innerHTML = '<b>' + p[1] + '</b><span>' + p[0] + '.stl</span>';
+  b.innerHTML = '<b>' + p[1] + '</b><span>' + p[0] + '.stl</span><span class="how"><span class="tag">No supports</span>' + p[3] + '</span>';
   b.onclick = function () { show(i); }; list.appendChild(b);
 });
 if (window.THREE && THREE.STLLoader) {
