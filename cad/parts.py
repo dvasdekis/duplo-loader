@@ -157,35 +157,92 @@ def hinge_half(pin_r=PIN_R):
     return h
 
 
-def skip():
-    """Tipping skip. Hinge axis at the origin along x; the box runs inward along +z.
-    It sits on a real 65084 (or 13355) DUPLO hinge plate in place of the tipper box."""
-    fy0 = 2.4 + 0.4                      # floor underside: just above the hinge plate's studs
-    fy1 = fy0 + 3.0                      # floor top
-    z0 = HINGE_R + 1.6                   # clear of the plate's knuckles (radius 7.6) as it turns
-    hl = SKIP_L / 2
-    t = 3.0
-    floor = box(-hl, hl, fy0, fy1, z0, SKIP_W)
-    lip = box(-hl, hl, fy0, fy1 + LIP_H, z0, z0 + t)
-    back = box(-hl, hl, fy0, fy0 + BACK_H, SKIP_W - t, SKIP_W)
-    end_pts = [(z0, fy0), (SKIP_W, fy0), (SKIP_W, fy0 + BACK_H), (z0 + 6, fy1 + LIP_H), (z0, fy1 + LIP_H)]
+SLIDE = 0.2                   # clearance per side in the dovetail joints between printed pieces
+FY0 = 2.4 + 0.4               # skip floor underside: just above the hinge plate's studs
+FY1 = FY0 + 3.0               # skip floor top
+SKIP_Z0 = HINGE_R + 1.6       # skip front (lip) face: clear of the plate's knuckles (radius 7.6) as it turns
+LIP_RAIL = (6.0, 9.0, 3.0)    # hinge joint dovetail: root width, head width, depth
+ARM_RAIL = (4.5, 6.5, 2.5)    # arm joint dovetail
+ARM_Y0, ARM_Y1 = FY0 + 4, FY0 + 16   # arm rail on the back wall, bottom and top
+
+
+def prism_xz(pts, y0, y1):
+    """Polygon in the (x, z) plane, extruded along y."""
+    s = CS([ccw([(x, -z) for x, z in pts])]).extrude(y1 - y0)   # (x, -z, y)
+    return s.transform([[1, 0, 0, 0], [0, 0, 1, y0], [0, -1, 0, 0]])
+
+
+def dovetail(xc, root, head, z_root, z_head, y0, y1, grow=0.0, back=0.0):
+    """A dovetail along y: `root` wide at z_root, `head` wide at z_head. grow/back make the matching channel."""
+    d = 1 if z_head > z_root else -1
+    zr = z_root - d * back
+    k = (head - root) / 2 / abs(z_head - z_root)              # flank slope
+    rr = root / 2 + grow - k * back
+    hh = head / 2 + grow
+    zh = z_head + d * grow
+    return prism_xz([(xc - rr, zr), (xc + rr, zr), (xc + hh, zh), (xc - hh, zh)], y0, y1)
+
+
+def skip_tray():
+    """The skip's box: floor, low lip, tall back wall, two end walls. Prints floor-down, no supports.
+    The rail on the lip drops into the hinge piece; the rail on the back wall takes the arm."""
+    hl, t, z0 = SKIP_L / 2, 3.0, SKIP_Z0
+    floor = box(-hl, hl, FY0, FY1, z0, SKIP_W)
+    lip = box(-hl, hl, FY0, FY1 + LIP_H, z0, z0 + t)
+    back = box(-hl, hl, FY0, FY0 + BACK_H, SKIP_W - t, SKIP_W)
+    end_pts = [(z0, FY0), (SKIP_W, FY0), (SKIP_W, FY0 + BACK_H), (z0 + 6, FY1 + LIP_H), (z0, FY1 + LIP_H)]
     ends = prism_zy(end_pts, -hl, -hl + t) + prism_zy(end_pts, hl - t, hl)
-    # web from the barrel into the floor, only between the plate's knuckles (|x| < 8.4)
-    web = prism_zy([(0, -HINGE_R + 1.5), (z0 + 12, fy0), (z0 + 12, fy1), (0, HINGE_R - 1.0)],
-                   -HINGE_LEN / 2, HINGE_LEN / 2)
-    # follower arm: out of the back wall, down outside the wagon to a pad that rides the ramp
-    ax, aw, at = PAD_AHEAD, 7.0, 6.0
-    stub = box(ax - aw / 2, ax + aw / 2, fy0 + 4, fy0 + 12, SKIP_W - 1, PAD_Z + at / 2)
-    leg = box(ax - aw / 2, ax + aw / 2, PAD_Y + 3, fy0 + 12, PAD_Z - at / 2, PAD_Z + at / 2)
-    gusset = prism_zy([(SKIP_W - 1, fy0 + 4), (PAD_Z - at / 2, fy0 + 4), (PAD_Z - at / 2, fy0 - 10)],
-                      ax - aw / 2, ax + aw / 2)
-    pad = M.hull_points(np.array([[ax + sx * 5, PAD_Y + 3, PAD_Z + sz * 3.5]
-                                  for sx in (-1, 1) for sz in (-1, 1)] +
-                                 [[ax + sx * (5 - 3 * (1 - math.cos(a))), PAD_Y + 3 - 3 * math.sin(a), PAD_Z + sz * 3.5]
-                                  for sx in (-1, 1) for sz in (-1, 1) for a in np.linspace(0, math.pi / 2, 9)]))
-    body = union([floor, lip, back, ends, web, stub, leg, gusset, pad])
-    body = body - cyl_x(HINGE_R + 1.0, -16.5, -HINGE_LEN / 2 - 0.3) - cyl_x(HINGE_R + 1.0, HINGE_LEN / 2 + 0.3, 16.5)
-    return body + hinge_half()
+    r, h, d = LIP_RAIL
+    lip_rail = dovetail(0, r, h, z0 + 0.01, z0 - d, FY0, FY1 + LIP_H)
+    r, h, d = ARM_RAIL
+    arm_rail = dovetail(PAD_AHEAD, r, h, SKIP_W - 0.01, SKIP_W + d, ARM_Y0, ARM_Y1)
+    # 45-degree underside on the arm rail, so it prints without support
+    arm_rail = arm_rail - prism_zy([(SKIP_W - 1, ARM_Y0 - 1), (SKIP_W + d + 1, ARM_Y0 - 1),
+                                    (SKIP_W + d + 1, ARM_Y0 + d + 1), (SKIP_W, ARM_Y0)],
+                                   PAD_AHEAD - 5, PAD_AHEAD + 5)
+    return union([floor, lip, back, ends, lip_rail, arm_rail])
+
+
+def skip_hinge(pin_r=PIN_R, notches=0):
+    """The DUPLO hinge half (barrel + domed pins, like the tipper box 35960) with a block that takes the
+    tray's lip rail. Snaps into a real 65084 or 13355 hinge plate. Prints upright; the barrel's underside
+    is flattened so it stands on the bed."""
+    z0 = SKIP_Z0 - SLIDE
+    block = prism_zy([(2.5, 0), (7.6, 0), (z0, z0 - 7.6), (z0, FY1 + LIP_H), (2.5, FY1 + LIP_H - (z0 - 2.5))],
+                     -HINGE_LEN / 2, HINGE_LEN / 2)
+    part = hinge_half(pin_r) + block
+    part = part - box(-12, 12, -HINGE_R - 1, -5.4, -HINGE_R - 1, HINGE_R + 1)   # flat underside to print on
+    r, h, d = LIP_RAIL
+    part = part - dovetail(0, r, h, SKIP_Z0, SKIP_Z0 - d, FY0, FY1 + LIP_H + 5, grow=SLIDE, back=1.5)
+    for n in range(notches):                                                    # tell the test pieces apart
+        part = part - box(HINGE_LEN / 2 - 0.8, HINGE_LEN / 2 + 1, 9, 30, 3.2 + n * 1.8, 4.2 + n * 1.8)
+    return part
+
+
+def skip_arm():
+    """Follower arm: slides up onto the rail on the skip's back wall, runs down outside the wagon
+    to a pad that rides the ramp. Prints upside down (top face on the bed), no supports."""
+    ax, at = PAD_AHEAD, 6.0
+    r, h, d = ARM_RAIL
+    zf = SKIP_W + 0.2                                   # arm face, just off the back wall
+    yl = lambda z: FY0 + 4 - (z - (SKIP_W - 1)) * 14 / (PAD_Z - at / 2 - SKIP_W + 1)   # v2's gusset line
+    block = prism_zy([(zf, ARM_Y1), (PAD_Z - at / 2, ARM_Y1), (PAD_Z - at / 2, FY0 - 10), (zf, yl(zf))],
+                     ax - 6.5, ax + 6.5)
+    leg = box(ax - 5, ax + 5, PAD_Y + 3, ARM_Y1, PAD_Z - at / 2, PAD_Z + at / 2)
+    pad = M.hull_points(np.array([[ax + sx * w, y, PAD_Z + sz * at / 2] for sx in (-1, 1) for sz in (-1, 1)
+                                  for w, y in ((5, PAD_Y + 3), (3, PAD_Y))]))
+    part = union([block, leg, pad])
+    chan = dovetail(ax, r, h, SKIP_W, SKIP_W + d, ARM_Y0 - 5, ARM_Y1 + 1, grow=SLIDE, back=1.5)
+    chan = chan - prism_zy([(SKIP_W - 2, ARM_Y0 - 6), (SKIP_W + d + 2, ARM_Y0 - 6),
+                            (SKIP_W + d + 2, ARM_Y0 - SLIDE + d + 2), (SKIP_W - 2, ARM_Y0 - SLIDE - 2)],
+                           ax - 6, ax + 6)            # sloped floor that matches the rail's underside
+    return part - chan
+
+
+def skip_assembled(a=0.0):
+    """All three pieces in place (for checks and the viewer), tipped by `a` radians."""
+    s = skip_tray() + skip_hinge() + skip_arm()
+    return s.rotate([math.degrees(a), 0, 0]) if a else s
 
 
 def lug_plate():
@@ -204,7 +261,7 @@ def chute_hook():
     Strap it on with two zip ties through the slots, the upright against the chute's outer side wall."""
     w = 12.0                              # width along the chute
     bar = box(0, 8, -HOOK_DROP, 6, -w / 2, w / 2)
-    foot = box(-1, 9.6, -HOOK_DROP, -HOOK_DROP + 5.2, -6.4, 6.4)
+    foot = box(-1, 9.6, -HOOK_DROP, -HOOK_DROP + 5.2, -w / 2, w / 2)   # flush, so it lies flat on its side
     arm = box(0, HOOK_REACH + CHUTE_WALL_T + 0.4 + 4, 0, 6, -w / 2, w / 2)
     up_x = HOOK_REACH + CHUTE_WALL_T + 0.4
     upright = box(up_x, up_x + 4, 0, 28, -w / 2, w / 2)
@@ -255,24 +312,39 @@ def ramp():
 
 
 def funnel():
-    """Slide from the bridge deck's south edge down into the chute's catch end, clamped on the deck edge."""
+    """Slide from the bridge deck's south edge down into the chute's catch end, clamped on the deck edge.
+    Prints on its side (one end wall on the bed), no supports: the sides are 45-degree wedges and the
+    clamp jaws at the top end grow out of the tray at 45 degrees."""
     W = 6.4 * STUD
     top, bot = (2.9 * STUD, 9.3 * STUD), (4.4 * STUD, 7.75 * STUD)        # (z, y) in the sim
     dz, dy = bot[0] - top[0], bot[1] - top[1]
     L = math.hypot(dz, dy)
     nz, ny = -dy / L, dz / L                                                # normal, pointing up
     t = 3.5
-    tray = [(top[0], top[1]), (bot[0], bot[1]), (bot[0] - nz * t, bot[1] - ny * t), (top[0] - nz * t, top[1] - ny * t)]
-    tray = [(z - top[0], y - top[1]) for z, y in tray]
+    tray = [(0, 0), (dz, dy), (dz - nz * t, dy - ny * t), (-nz * t, -ny * t)]
     part = prism_zy(tray, -W / 2, W / 2)
-    wall = [(0, 0), (dz, dy), (dz, dy + 16), (0, 16)]
-    part = part + prism_zy(wall, -W / 2, -W / 2 + 3) + prism_zy(wall, W / 2 - 3, W / 2)
-    # C-clamp over the deck edge: the tray's top edge sits on the deck, a jaw reaches under it
+    # sides: solid 45-degree wedges, 16 mm high and 16 mm in from each end (a flared funnel)
+    for s_ in (-1, 1):
+        xo, xi = s_ * W / 2, s_ * (W / 2 - 16)
+        pts = []
+        for zz, yy in ((0, 0), (dz, dy)):
+            pts += [[xo, yy, zz], [xo, yy + 16, zz], [xi, yy, zz], [xo, yy - 1, zz], [xi, yy - 1, zz]]
+        part = part + M.hull_points(np.array(pts))
+    # C-clamp over the deck edge: a bar rests on the deck, a back drops down its edge, a finger reaches under
     gap = DECK_T + 0.4
-    jaw = [(-12, 0), (3, 0), (3, -gap - 4), (-8, -gap - 4), (-8, -gap), (0, -gap), (0, -t), (-12, -t)]
-    for x0 in (-W / 2 + 4, W / 2 - 20):
-        part = part + prism_zy(jaw, x0, x0 + 16)
-    return part
+    yb = -t - gap                                       # finger top
+    bar = lambda x0, x1: box(x0, x1, -t, 0, -12, 3)
+    back = lambda x0, x1: box(x0, x1, yb - 4, -1, 0, 3)
+    finger = lambda x0, x1: box(x0, x1, yb - 4, yb, -8, 3)
+    root = lambda x0, x1: box(x0, x1, -5.0, -3.1, 0, 3)                     # inside the tray
+    JW = 24.0
+    a0 = -W / 2                                         # the jaw on the bed side: straight up from the bed
+    part = part + bar(a0, a0 + JW) + back(a0, a0 + JW) + finger(a0, a0 + JW)
+    a1, b1 = W / 2 - JW, W / 2                          # the jaw at the top: each piece hulled to a 45-degree root
+    part = part + M.batch_hull([bar(a1, b1), box(a1 - 14, b1, -t, -3.1, 0, 3)]) \
+                + M.batch_hull([back(a1, b1), root(a1 - (abs(yb - 4) - 3.1) - 1, b1)]) \
+                + M.batch_hull([finger(a1 + 12, b1), box(a1, b1, yb - 4, yb, 0, 3)])
+    return part.translate([0, top[1], top[0]])
 
 
 # ---------------------------------------------------------------- test pieces
@@ -288,14 +360,9 @@ def coupon_studs():
 
 
 def coupon_hinge():
-    """The hinge half on a tab, with pins of radius 2.2 / 2.4 (one, two notches). Snap each into a 65084 plate."""
-    out = []
-    for i, r in enumerate((2.2, 2.4)):
-        p = hinge_half(r) + box(-HINGE_LEN / 2, HINGE_LEN / 2, -3, 3, 0, 30)
-        for n in range(i + 1):
-            p = p - box(-6 + n * 4, -4.5 + n * 4, 2, 4, 24, 28)
-        out.append(p.translate([i * 40, 0, 0]))
-    return union(out)
+    """The skip's real hinge piece with pins of radius 2.2 / 2.4 (one, two notches on the side).
+    Snap each into a 65084 plate; keep the one that clicks in and swings freely: it IS the skip's hinge."""
+    return skip_hinge(2.2, 1).translate([-20, 0, 0]) + skip_hinge(2.4, 2).translate([20, 0, 0])
 
 
 def gauge():
@@ -315,22 +382,30 @@ def gauge():
     return union(out)
 
 
+UP_Y = None                                              # default: the sim's up is the print's up
+ON_SIDE_X = [[0, 1, 0], [0, 0, 1], [1, 0, 0]]             # the sim's x axis points up (lying on its side)
+ON_SIDE_Z = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]             # the sim's z axis points up
+UPSIDE_DOWN = [[1, 0, 0], [0, 0, 1], [0, -1, 0]]          # the sim's down points up
+
 PARTS = {
-    "skip": (skip, "Tipping skip with the DUPLO hinge half. Snaps into a 65084 or 13355 hinge plate."),
-    "lug_plate": (lug_plate, "4x4 plate with the trip lug, on the wagon's front spot."),
-    "chute_hook": (chute_hook, "Hangs under the orange chute; the lug catches its foot."),
-    "ramp": (ramp, "Tipping ramp for the bridge top."),
-    "funnel": (funnel, "Slide from the bridge deck into the chute."),
-    "test_stud_fit": (coupon_studs, "Stud-fit test: three 2x2 plates."),
-    "test_hinge_fit": (coupon_hinge, "Hinge-fit test: two pin sizes."),
-    "test_gauge": (gauge, "Gauge for the bridge deck and chute wall."),
+    "skip_tray": (skip_tray, UP_Y, "The skip's box. Floor down."),
+    "skip_hinge": (coupon_hinge, UP_Y, "Two hinge pieces (pins 2.2 / 2.4 mm). Snap into a 65084 plate; keep the better one."),
+    "skip_arm": (skip_arm, UPSIDE_DOWN, "Follower arm. Slides up onto the skip's back-wall rail."),
+    "lug_plate": (lug_plate, UP_Y, "4x4 plate with the trip lug, on the wagon's front spot."),
+    "chute_hook": (chute_hook, ON_SIDE_Z, "Hangs under the orange chute; the lug catches its foot."),
+    "ramp": (ramp, UP_Y, "Tipping ramp for the bridge top."),
+    "funnel": (funnel, ON_SIDE_X, "Slide from the bridge deck into the chute."),
+    "test_stud_fit": (coupon_studs, UP_Y, "Stud-fit test: three 2x2 plates."),
+    "test_gauge": (gauge, UP_Y, "Gauge for the bridge deck and chute wall."),
 }
 
 
 # ---------------------------------------------------------------- export
-def to_zup(part):
-    """Sim frame (y up) to print frame (z up): (x, y, z) -> (x, -z, y), then onto the bed."""
-    p = part.transform([[1, 0, 0, 0], [0, 0, -1, 0], [0, 1, 0, 0]])
+def to_zup(part, rot=None):
+    """Sim frame (y up) to print frame (z up): (x, y, z) -> (x, -z, y) by default, or the part's own
+    print orientation, then onto the bed."""
+    m = [[1, 0, 0], [0, 0, -1], [0, 1, 0]] if rot is None else rot
+    p = part.transform([r + [0] for r in m])
     lo, _ = np.array(p.bounding_box()[:3]), None
     return p.translate([-lo[0], -lo[1], -lo[2]])
 
@@ -354,13 +429,13 @@ def write_stl(part, path, name):
 def main(names=None):
     os.makedirs(OUT, exist_ok=True)
     report = []
-    for name, (fn, desc) in PARTS.items():
+    for name, (fn, rot, desc) in PARTS.items():
         if names and name not in names:
             continue
         part = fn()
         if part.status() != m3d.Error.NoError or part.is_empty():
             raise SystemExit(f"{name}: bad solid ({part.status()})")
-        part = to_zup(part)
+        part = to_zup(part, rot)
         bb = part.bounding_box()
         size = [bb[3] - bb[0], bb[4] - bb[1], bb[5] - bb[2]]
         tris = write_stl(part, os.path.join(OUT, name + ".stl"), name)

@@ -29,14 +29,14 @@
   <div class="grid">
     <a class="card" href="sim-v2.html"><b>Simulation v2</b><span>3D, runs forever. Uses five 3D-printed parts.</span></a>
     <a class="card" href="plan.html"><b>Plan v2</b><span>Layout, how each lap works, parts list, build order, risks.</span></a>
-    <a class="card" href="parts.html"><b>Printed parts (STL)</b><span>View and download the skip, lug, hook, ramp, funnel and test pieces.</span></a>
+    <a class="card" href="parts.html"><b>Printed parts (STL)</b><span>View and download the skip (three pieces), lug, hook, ramp, funnel and test pieces.</span></a>
     <a class="card" href="sim-v1.html"><b>Simulation v1</b><span>The all-LEGO version, with a hand tip at the station and on the bridge.</span></a>
   </div>
   <h2>Making the printed parts</h2>
   <ol>
-    <li>Print the three test pieces: stud fit, hinge fit and the gauge.</li>
+    <li>Print the test pieces: the stud fit, the gauge and the skip's hinge piece (it comes in two pin sizes; keep the one that fits).</li>
     <li>Set the fit and the measured sizes at the top of <a href="https://github.com/dvasdekis/duplo-loader/blob/main/cad/parts.py">cad/parts.py</a>, then run <code>pip install manifold3d numpy</code> and <code>python parts.py</code> to rebuild the STLs.</li>
-    <li>Print the five parts. The skip snaps into the set's own red DUPLO hinge plate, the one the tipper box uses.</li>
+    <li>Print the rest. Every file is already turned the way it prints, and none needs supports. The skip is three pieces that slot together; its hinge snaps into the set's own red DUPLO hinge plate, the one the tipper box uses.</li>
   </ol>
   <p>Source: <a href="https://github.com/dvasdekis/duplo-loader">github.com/dvasdekis/duplo-loader</a></p>
   <p class="fine">Fan-made. LEGO and DUPLO are trademarks of the LEGO Group, which does not sponsor or endorse this project. Printed parts aren't toy-tested like real DUPLO: use thick walls, sand the edges, and keep an adult nearby. Part geometry for the hinge and studs was checked against the LDraw parts library.</p>

@@ -64,16 +64,21 @@ Why not keep the real tipper box? Its hinge-side wall is as tall as the far wall
 
 STLs and the generator are on the [printed parts page](parts.html). All sizes come from one Python script, `cad/parts.py`; change a number and rebuild.
 
+Every STL is already turned the way it should print, and none needs supports: each was sliced at 0.2 mm layers and checked for floating islands and for anything leaning out more than 45°. The only flat ceilings left are short bridges, about 10 mm at most (the hollow undersides of the plates).
+
 | Part | Where it goes | Notes |
 | --- | --- | --- |
-| `skip.stl` | Snaps into a 65084 hinge plate on the wagon's rear spot | Print on its end wall with supports, so the hinge pins print round. |
+| `skip_tray.stl` | The skip's box | Floor down. A rail on the front drops into the hinge piece; a rail on the back takes the arm. |
+| `skip_hinge.stl` | Snaps into the 65084 hinge plate on the wagon's rear spot | Two hinge pieces, pins 2.2 mm (1 notch) and 2.4 mm (2 notches). Print this first: keep the one that clicks in and swings freely, and that one is the skip's hinge. |
+| `skip_arm.stl` | Slides up onto the tray's back rail | Prints upside down. Its pad rides the ramp. |
 | `lug_plate.stl` | Wagon's front spot (4×4 plate) | Studs up, no supports. |
-| `chute_hook.stl` | Under the chute's left side, strapped with 2 zip ties | Measure the chute's wall with the gauge first. |
+| `chute_hook.stl` | Under the chute's left side, strapped with 2 zip ties | Lies on its side. Measure the chute's wall with the gauge first. |
 | `ramp.stl` | Bridge deck, right shoulder | Zip-tie or tape it down. |
-| `funnel.stl` | Bridge deck, left edge (clamps over it) | Set `DECK_T` from the gauge first. |
+| `funnel.stl` | Bridge deck, left edge (clamps over it) | Stands on one side wall, about 100 mm tall: use a brim. Set `DECK_T` from the gauge first. |
 | `test_stud_fit.stl` | Print first | Three 2×2 plates with 1, 2 and 3 notches (fit 0.0 / 0.1 / 0.2 mm). Keep the one that grips like real DUPLO and set `FIT`. |
-| `test_hinge_fit.stl` | Print first | Two hinge halves (pins 2.2 / 2.4 mm). Snap each into a 65084 plate. |
 | `test_gauge.stl` | Print first | Slots 10–16 mm and 3–6 mm: read the bridge deck edge and the chute wall. |
+
+**Putting the skip together.** Snap the hinge piece into the hinge plate on the wagon. Lower the tray straight down so its front rail drops into the hinge piece's slot. Slide the arm up onto the rail on the tray's back wall until it stops. Try it on the ramp dry first; then put a drop of superglue in each slot. The joints take the load without glue (the tray's weight seats it in the hinge, and the ramp pushes the arm onto its rail), but glue stops the arm sliding off when the skip drops back.
 
 PLA or PETG is fine. Don't print in an action-brick colour (blue, green, purple, orange, yellow, red, dark red): the loco reads colours.
 
